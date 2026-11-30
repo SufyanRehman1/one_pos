@@ -1,0 +1,127 @@
+# One POS for ERPNext v16
+
+One screen for a shop's counter and back office. Cashiers bill, and managers create items, set prices, buy stock, count stock and read reports, without opening the ERPNext desk.
+
+Everything is saved as standard ERPNext documents (Sales Invoice, Purchase Invoice, Purchase Order, Stock Entry, Stock Reconciliation, Item, Item Price). Your accounts, stock ledger and ERPNext reports stay correct, and the app installs and uninstalls cleanly.
+
+## Features
+
+| Screen | Who | What it does |
+|---|---|---|
+| **Billing** | Cashier, Manager | Barcode scan, category chips with item counts, **Favorites**, item cards with a green / amber / red stock dot, **size / colour picker** for item variants, **coupons** (ERPNext Coupon Code), optional promo banner, Park (F6), Resume (F7), Exchange, Return, Expense and Reprint buttons in the header (also in counter mode), item pictures (toggle on/off), item details panel (click a cart line or the ⓘ on a card): UOM, rate, discount, batch, serial numbers, stock in every warehouse. Bill discount, hold and resume bills, split payment (Cash, JazzCash, card…), change calculation, credit (udhaar) sales, 80mm receipt. Shortcuts: F2 search, F6/F8 park, F7 resume, F9 pay. |
+| **Shift** | Cashier, Manager | ERPNext **POS Opening Entry** before billing (with a note counter for the opening float and "use last closing" amount) and **POS Closing Entry** at the end. Blind cash count, expected vs counted per payment mode, remarks, printable Z-report with expenses, history of closed shifts. |
+| **Expenses** | Cashier, Manager | Petty cash paid from the drawer (tea, rent, delivery…) by category, with an optional receipt photo. Each one posts an ERPNext **Journal Entry** and is subtracted from the expected cash at closing. Shown in reports as expenses and net profit. |
+| **Exchange** | Cashier, Manager | Bring items back from an earlier invoice and take new ones in one step. The screen shows "customer pays" or "give back". ERPNext gets a standard return plus a new sale, printed on one exchange slip. |
+| **Invoices** | Cashier (own), Manager (all) | Search by number or customer, reprint, **item-wise (partial) returns**: return 1 of 3, refund on any mode, credit invoices reduce the customer's balance first. |
+| **Stock** | Cashier (view own warehouse), Manager | Stock balance with low-stock flags, stock value, item movement history, **stock count** (Stock Reconciliation), **warehouse transfer**. CSV export. |
+| **Items** | Manager | Create and edit items: **picture** (upload or phone camera, auto-resized), code, barcode, group, UOM, buying and selling price, opening stock. **Import from Excel / CSV** with preview, column mapping and per-row errors. |
+| **Labels** | Manager | **Barcode labels**: 38×25 / 50×25 / 50×30 / 58×40 mm label rolls or A4 sticker sheets (24 or 40). Name, price, shop name and code options. Generates EAN-13 barcodes for items that have none. |
+| **Pricing** | Manager | Edit buying and selling prices in a grid with live margin %, save all at once, bulk change (+/- % or markup on cost). |
+| **Purchase** | Manager | Direct purchase bill (stock in now, optional part payment, update buying and selling price), purchase orders, receive PO and bill in one click, bill history. |
+| **Settings** | Manager | Look (brand colour: blue, teal, indigo, violet, emerald, rose, orange or slate; low-stock badge level; promo banner with title, image and coupon), billing rules (customer required, zero-price block, cashier discount limit, auto print, pictures), receipt branding (logo, header, phone, footer, 58/80 mm), shift rules (blind count, opening amount required, remarks above a difference), returns (days limit, cashier allowed, refund modes), expense categories and limits, label and import defaults. |
+| **Reports** | Manager | Sales, gross profit and margin, average bill, returns, purchases, stock value, receivable and payable, daily sales and profit chart, collections by mode, sales by cashier, top items, low stock, item-wise sales and profit, item-wise purchases, customer dues, reorder list. CSV export. |
+
+## Look and feel
+
+- **Light / Dark / System theme**: header button or user menu, remembered per device. Receipts, labels and product photos stay light.
+- **Collapsible sidebar**: icons only, with tooltips. Grouped into Sell, Inventory and Admin.
+- **Counter mode** (header ⤢ button or F10): full screen billing without sidebar or header, with a slim bar for clock, cashier, sound, theme and Exit (Esc).
+- **Scan feedback**: beep and a highlighted cart line when an item is added, an error tone and a shake when a barcode isn't found (sound can be turned off in the user menu). Type `5*barcode` to add 5 at once.
+- App-styled confirm and input dialogs instead of browser pop-ups.
+- **Notifications bell**: low / out of stock, batches expiring in 30 days, shifts left open from an earlier day, purchase orders due (managers).
+- **Sales today** card in the sidebar for managers: today's total, change against yesterday and an hourly sparkline.
+
+## Requirements
+
+- Frappe Framework v16 and ERPNext v16 (Python 3.14, Node 24)
+- Tested against frappe `version-16` (16.61) and erpnext `version-16`
+
+## Installation
+
+```bash
+cd ~/frappe-bench
+bench get-app https://github.com/<your-org>/one_pos   # or copy this folder into apps/
+bench --site your.site install-app one_pos
+bench --site your.site migrate
+bench restart
+```
+
+The built frontend is included in `one_pos/public/frontend`, so Node isn't needed on the server.
+
+Open **https://your.site/onepos**. The app also shows as a tile on the `/apps` screen.
+
+## Upgrading (from 1.0 or 1.1)
+
+```bash
+cd ~/frappe-bench
+# replace apps/one_pos with the new folder, then:
+./env/bin/pip install -e apps/one_pos
+bench --site your.site migrate      # applies the new role permissions
+bench restart                       # production: sudo supervisorctl restart all
+```
+
+From 1.1 every sale needs an open shift: cashiers see an "Open shift" screen on Billing.
+1.2 adds the **One POS Settings**, **One POS Expense** and **One POS Expense Category** doctypes (created by `migrate`). Add expense categories in *One POS → Settings → Expenses* before cashiers record expenses.
+
+## Setup (5 minutes)
+
+1. **Roles.** Installing creates two roles. Give each user one of them (User → Roles):
+   - **One POS Cashier**: billing, own invoices, cash up, stock view.
+   - **One POS Manager**: everything, including items, pricing, purchase and reports. System Managers are treated as managers.
+2. **POS Profile** (desk: *POS Profile → New*):
+   - Company, **Warehouse** (the counter's stock location), **Selling Price List**
+   - **Customer**: a default walk-in customer
+   - **Payment Methods**: Cash (default), JazzCash or Easypaisa, Card. Each Mode of Payment needs a default account for the company.
+   - **Applicable for Users**: add the cashiers who work on this counter (managers can use every profile)
+   - Optional: *Allow Rate Change* and *Allow Discount Change* let cashiers edit rate and discount (managers can always). *Allow Partial Payment* allows credit sales. *Taxes and Charges* template for sales tax.
+3. **Buying price list**: *Buying Settings → Default Buying Price List* (normally "Standard Buying").
+4. **POS Settings → Invoice Type Created via POS Screen**: leave empty or set to **Sales Invoice**. If it is "POS Invoice", One POS shows a setup message instead of billing.
+5. **Managers who also bill** must be in the POS Profile's *Applicable for Users* (ERPNext rule for POS Opening Entry).
+6. Optional: set **reorder levels** on items (Item → Auto re-order) to drive the low-stock and reorder lists.
+7. Optional, batch / serial items: enable *Stock Settings → Activate Serial / Batch No for Item*. Sales pick the earliest-expiry batch automatically (FEFO), or the cashier picks one in the item details panel.
+
+## How it works
+
+- **Sales** are submitted as `Sales Invoice` with `is_pos = 1`, `update_stock = 1` and `is_created_using_pos = 1`. Stock and the general ledger update the moment the sale is made. Totals, taxes and rounding are calculated by ERPNext itself (the cart shows a live server preview).
+- **Shifts** use ERPNext's own POS Opening Entry and POS Closing Entry (built with `make_closing_entry_from_opening`). ERPNext allows one open entry per POS Profile, and the closing collects the opening user's invoices, so a counter belongs to one cashier until they close. Managers can close any cashier's shift. A shift from an earlier day must be closed before billing again.
+- **Returns** use ERPNext's `make_sales_return`, trimmed to the lines and quantities chosen. The part that isn't refunded reduces the original invoice's outstanding (udhaar) amount.
+- **UOM sales**: price = Item Price in that UOM if one exists, else stock-UOM price × conversion factor.
+- **Purchases** are `Purchase Invoice` with `update_stock = 1`. If paid now, the bill is marked paid against the payment mode's account. **Purchase orders** are received through ERPNext's own PO → Purchase Invoice mapping.
+- **Prices** are standard `Item Price` records in the profile's selling price list and the default buying price list.
+- **Stock count** posts a `Stock Reconciliation`. **Transfers** post a `Stock Entry` (Material Transfer). **Opening stock** for new items posts a `Stock Entry` (Material Receipt).
+- **Held bills** stay in the browser (per counter) until resumed.
+- **Expenses** are `One POS Expense` documents linked to the shift's POS Opening Entry. Submitting one creates a Journal Entry (expense account Dr, the payment mode's account Cr). A manager can cancel it, which also cancels the Journal Entry, while the shift is still open.
+- **Exchanges** create a return (refunded in cash) and a new sale for the same customer whose cash payment includes that refund, so the drawer only moves by the difference. If the old invoice was on credit, the return first reduces what the customer owes.
+- **Item variants**: a template (`has_variants`) shows as one card ("3 options, from Rs 899"); tapping it opens a size / colour picker and the chosen variant is billed. ERPNext v16 does not allow an Item Price on a template, so give **each variant its own selling price** (the Pricing screen lists variants). A variant without a price falls back to the template's price if one exists from an older version.
+- **Coupons** are standard ERPNext `Coupon Code` records linked to a `Pricing Rule` with "Coupon Code Based" ticked. Bill-level rules (Apply On = Transaction) become an additional discount; rules on Item Code, Item Group or Brand discount only the matching lines. Minimum / maximum bill amount, validity dates, customer-specific coupons and maximum use are checked, and ERPNext counts the use when the sale is submitted. One POS does these checks itself (it does not call ERPNext's `validate_coupon_code`, whose arguments differ between v16 builds). A bill coupon and the cashier's own bill discount are added together.
+- **Favorites** are saved per user (user default `one_pos_favorites`).
+- **Settings** live in the `One POS Settings` single doctype (also editable in the desk).
+
+### Security model
+
+Every API method checks the One POS role and the user's access to the POS Profile before doing anything. Documents are then saved with `ignore_permissions`, so cashiers don't need wide desk permissions. Some ERPNext validations check the session user directly, so installation adds a small permission set (see `one_pos/install.py`):
+
+- **Cashier:** Account (select only), Item (read), Customer (read and create), POS Profile (read), Sales Invoice (read and create, own only), POS Opening and Closing Entry (own only), Batch and Serial No (read), Serial and Batch Bundle (create and submit)
+- **Manager:** read, write and create on Item, Item Price, Item Group, Customer, Supplier, Batch and Serial No. Submit on Sales Invoice, Purchase Invoice, Purchase Order, Stock Entry, Stock Reconciliation, POS Opening and Closing Entry, and Serial and Batch Bundle.
+
+## Development
+
+```bash
+cd apps/one_pos/frontend
+npm install
+npm run dev        # http://localhost:8080/onepos (proxies API calls to bench on :8000)
+npm run build      # writes one_pos/public/frontend and one_pos/www/onepos.html
+```
+
+Stack: Vue 3, Vue Router, Pinia, Tailwind CSS v4, lucide icons, JsBarcode, read/write-excel-file. The backend is plain whitelisted Python methods in `one_pos/api/`.
+
+## Roadmap ideas
+
+- FBR POS integration (invoice number and QR code on receipt)
+- Offline billing with sync
+- Customer payments (udhaar collection) from the POS
+- Urdu UI translation
+
+## License
+
+MIT

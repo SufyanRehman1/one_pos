@@ -1,0 +1,151 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* brand palette comes from One POS Settings (set on <html> by stores/ui.js) */
+  --color-brand-50: var(--b-50, #eff6ff);
+  --color-brand-100: var(--b-100, #dbeafe);
+  --color-brand-200: var(--b-200, #bfdbfe);
+  --color-brand-300: var(--b-300, #93c5fd);
+  --color-brand-400: var(--b-400, #60a5fa);
+  --color-brand-500: var(--b-500, #3b82f6);
+  --color-brand-600: var(--b-600, #2563eb);
+  --color-brand-700: var(--b-700, #1d4ed8);
+  --color-brand-800: var(--b-800, #1e40af);
+  --color-brand-900: var(--b-900, #1e3a8a);
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+html, body, #app { height: 100%; }
+body { @apply bg-slate-100 text-slate-800 antialiased; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------ dark theme
+   The whole UI is built on white + the slate scale, so dark mode remaps those
+   variables instead of adding dark: classes everywhere. Tints used as badge /
+   panel backgrounds become translucent, and their text shades get lighter. */
+html.dark {
+  color-scheme: dark;
+  --color-white: #151c2b;
+  --color-slate-50: #1a2234;
+  --color-slate-100: #0d1320;
+  --color-slate-200: #263044;
+  --color-slate-300: #344057;
+  --color-slate-400: #6b778f;
+  --color-slate-500: #8b96ac;
+  --color-slate-600: #a5afc2;
+  --color-slate-700: #c4cbd8;
+  --color-slate-800: #dce1ea;
+  --color-slate-900: #eef1f6;
+  --color-slate-950: #f8fafc;
+  --color-brand-50: rgb(var(--b-rgb, 59 130 246) / 0.13);
+  --color-brand-100: rgb(var(--b-rgb, 59 130 246) / 0.24);
+  --color-brand-200: rgb(var(--b-rgb, 59 130 246) / 0.35);
+  --color-emerald-50: rgb(16 185 129 / 0.12);
+  --color-emerald-100: rgb(16 185 129 / 0.2);
+  --color-amber-50: rgb(245 158 11 / 0.12);
+  --color-amber-100: rgb(245 158 11 / 0.2);
+  --color-rose-50: rgb(244 63 94 / 0.12);
+  --color-rose-100: rgb(244 63 94 / 0.2);
+  --color-violet-50: rgb(139 92 246 / 0.14);
+  --color-violet-100: rgb(139 92 246 / 0.22);
+  --color-violet-200: rgb(139 92 246 / 0.35);
+  --color-sky-50: rgb(14 165 233 / 0.12);
+  --color-sky-100: rgb(14 165 233 / 0.2);
+  --color-orange-50: rgb(249 115 22 / 0.12);
+}
+html.dark :is(.text-brand-600, .text-brand-700, .text-brand-800) { color: var(--b-300, #93c5fd); }
+html.dark :is(.text-emerald-600, .text-emerald-700) { color: #6ee7b7; }
+html.dark :is(.text-amber-600, .text-amber-700, .text-amber-800) { color: #fcd34d; }
+html.dark :is(.text-rose-600, .text-rose-700) { color: #fda4af; }
+html.dark :is(.text-violet-600, .text-violet-700, .text-violet-800, .text-violet-900) { color: #c4b5fd; }
+html.dark :is(.text-sky-700, .text-orange-700) { color: #7dd3fc; }
+html.dark .card { box-shadow: 0 1px 2px rgb(0 0 0 / 0.4); }
+/* white text stays white; "inverse" dark pills become a raised dark tone */
+html.dark .text-white { color: #ffffff; }
+html.dark .bg-slate-900 { background-color: #27344d; }
+html.dark .hover\:bg-slate-800:hover { background-color: #31405d; }
+html.dark .tab-active { background-color: #27344d; color: #ffffff; }
+html.dark .tab-active:hover { background-color: #31405d; }
+html.dark :is(.btn-primary, .btn-danger) { color: #ffffff; }
+html.dark .bg-slate-900 :is(.text-slate-300, .text-slate-400) { color: #9aa6bd; }
+/* panels that are always on a coloured/brand background keep real white */
+.on-brand { --color-white: #ffffff; }
+html.dark img.product-img { filter: none; }
+
+/* Areas that must stay light in dark mode: receipts, labels, product photos */
+.force-light {
+  --color-white: #ffffff;
+  --color-slate-50: #f8fafc; --color-slate-100: #f1f5f9; --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1; --color-slate-400: #94a3b8; --color-slate-500: #64748b;
+  --color-slate-600: #475569; --color-slate-700: #334155; --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  color-scheme: light;
+}
+
+/* new cart line flash */
+@keyframes line-flash { from { background: rgb(var(--b-rgb, 59 130 246) / 0.25); } to { background: transparent; } }
+.line-flash { animation: line-flash 0.9s ease-out; }
+@keyframes shake { 10%, 90% { transform: translateX(-1px); } 30%, 70% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+.shake { animation: shake 0.35s; }
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition select-none disabled:opacity-50 disabled:cursor-not-allowed; }
+@utility btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800; }
+@utility btn-secondary { @apply btn bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50; }
+@utility btn-pay { @apply btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:bg-emerald-800; }
+@utility btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
+@utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
+@utility input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-50 disabled:text-slate-500; }
+@utility label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500; }
+@utility card { @apply rounded-xl bg-white shadow-sm ring-1 ring-slate-200; }
+@utility badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
+@utility tab { @apply rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100; }
+@utility tab-active { @apply tab bg-slate-900 text-white hover:bg-slate-800; }
+
+/* --- POS screen (v1.4) --- */
+@utility chip { @apply inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-slate-600 ring-1 ring-slate-200 transition hover:text-slate-900 hover:ring-slate-300; }
+@utility chip-active { @apply bg-brand-600 text-white ring-brand-600 hover:text-white hover:ring-brand-600; }
+@utility chip-fade { @apply pointer-events-none absolute inset-y-0 flex w-14 items-center from-slate-50 via-slate-50/90 to-transparent; }
+@utility chip-arrow { @apply pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-600 shadow-md ring-1 ring-slate-200 hover:text-brand-700; }
+@utility chip-count { @apply rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold leading-4 text-slate-500; }
+@utility item-card { @apply relative flex cursor-pointer flex-col rounded-xl border border-slate-200 bg-white transition duration-150 hover:border-brand-300 hover:shadow-lg hover:shadow-slate-200/60 active:scale-[.98]; }
+@utility icon-chip { @apply z-10 rounded-full bg-white/95 p-1.5 shadow-sm ring-1 ring-slate-200 transition; }
+@utility add-btn { @apply flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-700 transition group-hover:bg-brand-600 group-hover:text-white; }
+@utility foot-btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2 text-[13px] font-medium text-slate-600 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-40 disabled:pointer-events-none; }
+@utility action-tile { @apply relative flex h-16 flex-col items-center justify-center gap-0.5 rounded-xl bg-white text-xs font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:ring-brand-400 disabled:opacity-50 disabled:cursor-not-allowed; }
+@utility hdr-act { @apply flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-45; }
+@utility act-label { @apply hidden min-[1480px]:inline; }
+@utility menu-row { @apply flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50; }
+
+@layer components {
+  .table { @apply w-full text-sm; }
+  .table th { @apply bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 whitespace-nowrap; }
+  .table th.text-right { @apply text-right; }
+  .table td { @apply border-t border-slate-100 px-3 py-2 whitespace-nowrap; }
+  .table tbody tr:hover { @apply bg-slate-50; }
+}
+
+/* Receipt printing: only the receipt is printed, 80mm thermal width */
+@media print {
+  body * { visibility: hidden !important; }
+  #receipt-print, #receipt-print * { visibility: visible !important; }
+  #receipt-print { position: absolute; left: 0; top: 0; width: 76mm; }
+  @page { size: 80mm auto; margin: 2mm; }
+  /* barcode labels: page size is injected by LabelsView */
+  #labels-print, #labels-print * { visibility: visible !important; }
+  #labels-print { position: absolute; left: 0; top: 0; }
+  #labels-print .label-sheet { box-shadow: none !important; outline: none !important; margin: 0 !important; }
+}
+
+.action-tile kbd { position: absolute; left: 6px; top: 4px; font-size: 9px; color: var(--color-slate-400); font-family: inherit; }
+
+.chip-active .chip-count { background: rgb(255 255 255 / .22); color: #fff; }
+html.dark .item-card:hover { box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+html.dark .chip-active, html.dark .item-card:hover .add-btn { color: #fff; }
+
+.counter-acts .hdr-act { height: 2.25rem; }
+
+/* hide a scrollbar but keep scrolling */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
