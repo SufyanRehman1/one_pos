@@ -1,0 +1,411 @@
+{
+ "actions": [],
+ "creation": "2026-11-28 20:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "look_section",
+  "theme_color",
+  "low_stock_threshold",
+  "column_break_look",
+  "promo_enabled",
+  "promo_title",
+  "promo_subtitle",
+  "promo_image",
+  "promo_coupon",
+  "billing_section",
+  "show_images",
+  "require_customer",
+  "block_zero_price",
+  "auto_print",
+  "column_break_billing",
+  "cashier_max_discount",
+  "receipt_section",
+  "receipt_logo",
+  "receipt_header",
+  "receipt_phone",
+  "receipt_footer",
+  "column_break_receipt",
+  "paper_width",
+  "receipt_show_address",
+  "receipt_show_tax_id",
+  "receipt_design_section",
+  "receipt_design",
+  "receipt_print_format",
+  "receipt_html",
+  "shift_section",
+  "blind_count",
+  "require_opening_amount",
+  "column_break_shift",
+  "difference_remarks_limit",
+  "manager_can_close_others",
+  "returns_section",
+  "return_days",
+  "cashier_can_return",
+  "column_break_returns",
+  "refund_original_mode_only",
+  "expense_section",
+  "expense_max_cashier",
+  "expense_require_remarks",
+  "expense_categories",
+  "other_section",
+  "default_label_size",
+  "column_break_other",
+  "import_default_item_group",
+  "import_default_uom",
+  "backup_section",
+  "auto_backup",
+  "backup_with_files",
+  "column_break_backup",
+  "backup_keep_days"
+ ],
+ "fields": [
+  {
+   "fieldname": "look_section",
+   "fieldtype": "Section Break",
+   "label": "Look"
+  },
+  {
+   "fieldname": "theme_color",
+   "fieldtype": "Select",
+   "label": "Brand colour",
+   "options": "blue\nteal\nindigo\nviolet\nemerald\nrose\norange\nslate",
+   "default": "blue"
+  },
+  {
+   "fieldname": "low_stock_threshold",
+   "fieldtype": "Float",
+   "label": "Show 'Low stock' at or below",
+   "default": "5",
+   "description": "Item quantity in the counter's warehouse. The item's reorder level is used when it is higher."
+  },
+  {
+   "fieldname": "column_break_look",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "promo_enabled",
+   "fieldtype": "Check",
+   "label": "Show promo banner on billing",
+   "default": "0"
+  },
+  {
+   "fieldname": "promo_title",
+   "fieldtype": "Data",
+   "label": "Promo title"
+  },
+  {
+   "fieldname": "promo_subtitle",
+   "fieldtype": "Data",
+   "label": "Promo subtitle"
+  },
+  {
+   "fieldname": "promo_image",
+   "fieldtype": "Attach Image",
+   "label": "Promo image"
+  },
+  {
+   "fieldname": "promo_coupon",
+   "fieldtype": "Data",
+   "label": "Coupon code applied from the banner"
+  },
+  {
+   "fieldname": "billing_section",
+   "fieldtype": "Section Break",
+   "label": "Billing"
+  },
+  {
+   "fieldname": "show_images",
+   "fieldtype": "Check",
+   "label": "Show item pictures by default",
+   "default": "1"
+  },
+  {
+   "fieldname": "require_customer",
+   "fieldtype": "Check",
+   "label": "Customer required on every sale",
+   "default": "0",
+   "description": "Walk-in customer is not accepted"
+  },
+  {
+   "fieldname": "block_zero_price",
+   "fieldtype": "Check",
+   "label": "Block items with zero price",
+   "default": "1"
+  },
+  {
+   "fieldname": "auto_print",
+   "fieldtype": "Check",
+   "label": "Print receipt automatically after sale",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_billing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cashier_max_discount",
+   "fieldtype": "Percent",
+   "label": "Maximum discount for cashiers (%)",
+   "default": "0",
+   "description": "0 = no extra limit (POS Profile 'Allow Discount Change' still applies)"
+  },
+  {
+   "fieldname": "receipt_section",
+   "fieldtype": "Section Break",
+   "label": "Receipt"
+  },
+  {
+   "fieldname": "receipt_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo"
+  },
+  {
+   "fieldname": "receipt_header",
+   "fieldtype": "Small Text",
+   "label": "Header text",
+   "description": "Shown under the company name, e.g. address line or slogan"
+  },
+  {
+   "fieldname": "receipt_phone",
+   "fieldtype": "Data",
+   "label": "Phone"
+  },
+  {
+   "fieldname": "receipt_footer",
+   "fieldtype": "Small Text",
+   "label": "Footer text",
+   "default": "Thank you for shopping with us!"
+  },
+  {
+   "fieldname": "column_break_receipt",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "paper_width",
+   "fieldtype": "Select",
+   "label": "Paper width",
+   "options": "80mm\n58mm",
+   "default": "80mm"
+  },
+  {
+   "fieldname": "receipt_show_address",
+   "fieldtype": "Check",
+   "label": "Show company address",
+   "default": "1"
+  },
+  {
+   "fieldname": "receipt_show_tax_id",
+   "fieldtype": "Check",
+   "label": "Show NTN / tax ID",
+   "default": "1"
+  },
+  {
+   "fieldname": "shift_section",
+   "fieldtype": "Section Break",
+   "label": "Shift"
+  },
+  {
+   "fieldname": "blind_count",
+   "fieldtype": "Check",
+   "label": "Blind cash count for cashiers",
+   "default": "1",
+   "description": "Cashiers don't see expected amounts or totals until the shift is closed"
+  },
+  {
+   "fieldname": "require_opening_amount",
+   "fieldtype": "Check",
+   "label": "Opening cash amount is required",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_shift",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "difference_remarks_limit",
+   "fieldtype": "Currency",
+   "label": "Remarks required when difference is more than",
+   "default": "0",
+   "description": "0 = never required"
+  },
+  {
+   "fieldname": "manager_can_close_others",
+   "fieldtype": "Check",
+   "label": "Managers can close other users' shifts",
+   "default": "1"
+  },
+  {
+   "fieldname": "returns_section",
+   "fieldtype": "Section Break",
+   "label": "Returns & exchange"
+  },
+  {
+   "fieldname": "return_days",
+   "fieldtype": "Int",
+   "label": "Allow returns / exchange within (days)",
+   "default": "7",
+   "description": "0 = no limit"
+  },
+  {
+   "fieldname": "cashier_can_return",
+   "fieldtype": "Check",
+   "label": "Cashiers can make returns and exchanges",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_returns",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "refund_original_mode_only",
+   "fieldtype": "Check",
+   "label": "Refund only on the invoice's own payment modes",
+   "default": "0"
+  },
+  {
+   "fieldname": "expense_section",
+   "fieldtype": "Section Break",
+   "label": "Expenses (petty cash)"
+  },
+  {
+   "fieldname": "expense_max_cashier",
+   "fieldtype": "Currency",
+   "label": "Maximum per expense for cashiers",
+   "default": "5000",
+   "description": "0 = no limit"
+  },
+  {
+   "fieldname": "expense_require_remarks",
+   "fieldtype": "Check",
+   "label": "Remarks required on expenses",
+   "default": "1"
+  },
+  {
+   "fieldname": "expense_categories",
+   "fieldtype": "Table",
+   "label": "Expense categories",
+   "options": "One POS Expense Category"
+  },
+  {
+   "fieldname": "other_section",
+   "fieldtype": "Section Break",
+   "label": "Labels & import"
+  },
+  {
+   "fieldname": "default_label_size",
+   "fieldtype": "Select",
+   "label": "Default label size",
+   "options": "38x25\n50x25\n50x30\n58x40\na4_24\na4_40",
+   "default": "38x25"
+  },
+  {
+   "fieldname": "column_break_other",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "import_default_item_group",
+   "fieldtype": "Link",
+   "label": "Default item group for import",
+   "options": "Item Group"
+  },
+  {
+   "fieldname": "import_default_uom",
+   "fieldtype": "Link",
+   "label": "Default UOM for import",
+   "options": "UOM"
+  },
+  {
+   "fieldname": "receipt_design_section",
+   "fieldtype": "Section Break",
+   "label": "Receipt design"
+  },
+  {
+   "fieldname": "receipt_design",
+   "fieldtype": "Select",
+   "label": "Receipt design",
+   "options": "builtin\ncustom\nprint_format",
+   "default": "builtin",
+   "description": "builtin: One POS receipt. custom: your own HTML / CSS (Jinja). print_format: an ERPNext Print Format of Sales Invoice."
+  },
+  {
+   "fieldname": "receipt_print_format",
+   "fieldtype": "Link",
+   "label": "Print Format",
+   "options": "Print Format",
+   "depends_on": "eval:doc.receipt_design=='print_format'"
+  },
+  {
+   "fieldname": "receipt_html",
+   "fieldtype": "Code",
+   "label": "Receipt HTML (Jinja)",
+   "options": "HTML",
+   "depends_on": "eval:doc.receipt_design=='custom'",
+   "description": "Only a System Manager can change this template."
+  },
+  {
+   "fieldname": "backup_section",
+   "fieldtype": "Section Break",
+   "label": "Backup"
+  },
+  {
+   "fieldname": "auto_backup",
+   "fieldtype": "Check",
+   "label": "Daily automatic backup",
+   "default": "0"
+  },
+  {
+   "fieldname": "backup_with_files",
+   "fieldtype": "Check",
+   "label": "Include files in the daily backup",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_backup",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "backup_keep_days",
+   "fieldtype": "Int",
+   "label": "Keep backups on the server for (days)",
+   "default": "7"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-02 12:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "One POS",
+ "name": "One POS Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "One POS Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1
+  },
+  {
+   "role": "One POS Cashier",
+   "read": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "icon": "settings",
+ "track_changes": 1,
+ "editable_grid": 1,
+ "hide_toolbar": 0
+}

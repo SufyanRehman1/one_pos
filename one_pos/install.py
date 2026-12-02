@@ -1,0 +1,94 @@
+import frappe
+
+MANAGER = "One POS Manager"
+CASHIER = "One POS Cashier"
+ROLES = (MANAGER, CASHIER)
+
+# One POS saves documents with ignore_permissions after its own role checks
+# (see one_pos/api/utils.py). Several ERPNext code paths still check the
+# session user's own permissions, so the roles get these permissions:
+#
+# Cashier (minimal):
+# * Account: "select" only. erpnext.accounts.party.check_account_permission
+#   runs for every invoice. Select lets the user pick an account in a link
+#   field but not open or list the chart of accounts.
+# * Item: read. erpnext.stock.get_item_details calls item.check_permission().
+# * Sales Invoice: read + create on their own invoices. Returns are built with
+#   frappe.model.mapper.get_mapped_doc, which checks read and create.
+# * Customer: read + create (customers are added from the billing screen).
+# * POS Profile: read. get_item_details checks it for POS invoices.
+# * Batch: select + read. erpnext.stock.doctype.batch.batch.get_batch_qty checks it.
+# * Serial and Batch Bundle: create + submit (ERPNext makes one for every batch /
+#   serial item on an invoice). Serial No: read.
+# * POS Opening / Closing Entry: read, write, create, submit on their own shifts
+#   (closing updates the opening entry with a normal save).
+#
+# Manager (store manager): full rights on the documents One POS creates, so
+# ERPNext checks such as get_stock_balance_for (Stock Reconciliation write)
+# pass and the "Open in desk" links work.
+FULL = {"select": 1, "read": 1, "write": 1, "create": 1, "submit": 1, "print": 1, "report": 1, "export": 1}
+MASTER = {"select": 1, "read": 1, "write": 1, "create": 1, "report": 1, "export": 1}
+PERMISSIONS = [
+	# doctype, role, if_owner, rights
+	("Account", CASHIER, 0, {"select": 1}),
+	("Item", CASHIER, 0, {"select": 1, "read": 1}),
+	("Customer", CASHIER, 0, {"select": 1, "read": 1, "create": 1}),
+	("POS Profile", CASHIER, 0, {"select": 1, "read": 1}),
+	("Sales Invoice", CASHIER, 1, {"read": 1, "create": 1, "print": 1}),
+	("Batch", CASHIER, 0, {"select": 1, "read": 1}),
+	("Serial No", CASHIER, 0, {"select": 1, "read": 1}),
+	("Serial and Batch Bundle", CASHIER, 0, {"select": 1, "read": 1, "write": 1, "create": 1, "submit": 1}),
+	("POS Opening Entry", CASHIER, 1, {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1}),
+	("POS Closing Entry", CASHIER, 1, {"read": 1, "write": 1, "create": 1, "submit": 1, "print": 1}),
+	("Account", MANAGER, 0, {"select": 1}),
+	("POS Profile", MANAGER, 0, {"select": 1, "read": 1}),
+	("Item", MANAGER, 0, MASTER),
+	("Item Price", MANAGER, 0, MASTER),
+	("Item Group", MANAGER, 0, MASTER),
+	("Customer", MANAGER, 0, MASTER),
+	("Supplier", MANAGER, 0, MASTER),
+	("Sales Invoice", MANAGER, 0, FULL),
+	("Purchase Invoice", MANAGER, 0, FULL),
+	("Purchase Order", MANAGER, 0, FULL),
+	("Stock Entry", MANAGER, 0, FULL),
+	("Stock Reconciliation", MANAGER, 0, FULL),
+	("Batch", MANAGER, 0, MASTER),
+	("Serial No", MANAGER, 0, MASTER),
+	("Serial and Batch Bundle", MANAGER, 0, FULL),
+	("POS Opening Entry", MANAGER, 0, FULL),
+	("POS Closing Entry", MANAGER, 0, FULL),
+]
+
+RIGHTS = (
+	"select", "read", "write", "create", "delete", "submit", "cancel", "amend",
+	"print", "email", "report", "export", "share",
+)  # fmt: skip
+
+
+def after_install():
+	create_roles()
+	apply_permissions()
+	frappe.db.commit()
+
+
+def create_roles():
+	for role in ROLES:
+		if not frappe.db.exists("Role", role):
+			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(
+				ignore_permissions=True
+			)
+
+
+def apply_permissions():
+	from frappe.permissions import setup_custom_perms
+
+	for doctype, role, if_owner, rights in PERMISSIONS:
+		setup_custom_perms(doctype)  # copies the standard perms the first time
+		filters = {"parent": doctype, "role": role, "permlevel": 0, "if_owner": if_owner}
+		name = frappe.db.exists("Custom DocPerm", filters)
+		if not name:
+			doc = frappe.get_doc({"doctype": "Custom DocPerm", **filters})
+			doc.insert(ignore_permissions=True)
+			name = doc.name
+		frappe.db.set_value("Custom DocPerm", name, {r: rights.get(r, 0) for r in RIGHTS})
+		frappe.clear_cache(doctype=doctype)

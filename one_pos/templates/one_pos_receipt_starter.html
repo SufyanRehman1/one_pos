@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+{#
+  One POS receipt template (Jinja + HTML + CSS).
+  Available values:
+    doc        the Sales Invoice (doc.items, doc.taxes, doc.payments, doc.grand_total, ...)
+    inv        the same data One POS uses: inv.cashier, inv.change_amount, inv.paid_amount, inv.coupon_code
+    company    the Company (company.company_name, company.tax_id, ...)
+    settings   One POS Settings (settings.receipt_logo, settings.receipt_header, settings.receipt_footer, ...)
+    address    the company address line
+    money(v)   formats an amount in the invoice currency, e.g. {{ money(doc.grand_total) }}
+    qty(v)     formats a quantity without extra zeros
+#}
+<style>
+  @page { size: 80mm auto; margin: 2mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Courier New", ui-monospace, monospace; font-size: 12px; line-height: 1.35; color: #000; background: #fff; }
+  .receipt { width: 72mm; margin: 0 auto; padding: 2mm 0; }
+  .center { text-align: center; }
+  .logo { max-height: 60px; max-width: 70%; margin-bottom: 4px; }
+  .shop { font-size: 16px; font-weight: bold; }
+  .title { margin-top: 4px; font-weight: bold; letter-spacing: 1px; }
+  .line { border-top: 1px dashed #000; margin: 6px 0; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; border-bottom: 1px dashed #000; padding-bottom: 2px; }
+  td, th { vertical-align: top; }
+  .r { text-align: right; }
+  .small { font-size: 11px; }
+  .total { font-size: 15px; font-weight: bold; }
+  .footer { margin-top: 8px; text-align: center; white-space: pre-line; }
+</style>
+</head>
+<body>
+<div class="receipt">
+  <div class="center">
+    {% if settings.receipt_logo %}<img class="logo" src="{{ settings.receipt_logo }}">{% endif %}
+    <div class="shop">{{ company.company_name }}</div>
+    {% if settings.receipt_header %}<div style="white-space: pre-line">{{ settings.receipt_header }}</div>{% endif %}
+    {% if address %}<div>{{ address }}</div>{% endif %}
+    {% if settings.receipt_phone %}<div>Ph: {{ settings.receipt_phone }}</div>{% endif %}
+    {% if company.tax_id %}<div>NTN: {{ company.tax_id }}</div>{% endif %}
+    <div class="title">{{ "RETURN / CREDIT NOTE" if doc.is_return else "SALES RECEIPT" }}</div>
+  </div>
+
+  <div class="line"></div>
+  <div class="row"><span>Invoice</span><span>{{ doc.name }}</span></div>
+  <div class="row"><span>Date</span><span>{{ frappe.format(doc.posting_date, {"fieldtype": "Date"}) }} {{ (doc.posting_time | string)[:5] }}</span></div>
+  <div class="row"><span>Customer</span><span>{{ doc.customer_name }}</span></div>
+  <div class="row"><span>Cashier</span><span>{{ inv.cashier }}</span></div>
+  <div class="line"></div>
+
+  <table>
+    <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead>
+    <tbody>
+    {% for d in doc.items %}
+      <tr><td colspan="3" style="padding-top: 3px">{{ d.item_name }}</td></tr>
+      <tr class="small">
+        <td>@ {{ money(d.rate) }}{% if d.discount_percentage %} (-{{ qty(d.discount_percentage) }}%){% endif %}</td>
+        <td class="r">{{ qty(d.qty) }}</td>
+        <td class="r">{{ money(d.amount) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="line"></div>
+  <div class="row"><span>{{ "Subtotal" if doc.discount_amount else "Net Total" }}</span><span>{{ money(doc.total if doc.discount_amount else doc.net_total) }}</span></div>
+  {% if doc.coupon_code %}<div class="row"><span>Coupon</span><span>{{ doc.coupon_code }}</span></div>{% endif %}
+  {% if doc.discount_amount %}<div class="row"><span>Discount</span><span>-{{ money(doc.discount_amount) }}</span></div>{% endif %}
+  {% for t in doc.taxes %}{% if t.tax_amount %}<div class="row"><span>{{ t.description }}</span><span>{{ money(t.tax_amount) }}</span></div>{% endif %}{% endfor %}
+  {% if doc.rounding_adjustment %}<div class="row"><span>Rounding</span><span>{{ money(doc.rounding_adjustment) }}</span></div>{% endif %}
+  <div class="row total"><span>TOTAL</span><span>{{ money(doc.rounded_total or doc.grand_total) }}</span></div>
+  <div class="line"></div>
+  {% for p in doc.payments %}{% if p.amount %}<div class="row"><span>{{ p.mode_of_payment }}</span><span>{{ money(p.amount) }}</span></div>{% endif %}{% endfor %}
+  {% if doc.change_amount %}<div class="row"><span>Change</span><span>{{ money(doc.change_amount) }}</span></div>{% endif %}
+  {% if doc.outstanding_amount > 0 %}<div class="row"><span>Balance due</span><span>{{ money(doc.outstanding_amount) }}</span></div>{% endif %}
+
+  <div class="footer">{{ settings.receipt_footer or "Thank you for shopping with us!" }}</div>
+</div>
+</body>
+</html>

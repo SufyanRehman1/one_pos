@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.pyc
+.ruff_cache/
+*.egg-info/
+
+# Redis dump files
+dump.rdb
+frontend/dump.rdb
+frontend/src/dump.rdb

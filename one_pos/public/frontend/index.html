@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="icon" href="/assets/one_pos/logo.svg" />
+    <title>One POS</title>
+    <script>
+      // apply the saved theme before the app renders (no white flash)
+      try {
+        var t = localStorage.getItem('one_pos_theme') || 'light'
+        if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/assets/one_pos/frontend/assets/index-DIAi7q9z.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/one_pos/frontend/assets/index-DKtZaMYN.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>window.csrf_token = '{{ csrf_token }}'</script>
+  </body>
+</html>
