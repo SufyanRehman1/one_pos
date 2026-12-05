@@ -14,6 +14,9 @@ const loading = ref(false)
 const error = ref('')
 const frame = ref(null)
 const height = ref(420)
+const width = ref(310)
+const zoom = ref(1)
+const box = ref(null)
 
 async function load() {
   html.value = null; error.value = ''
@@ -31,7 +34,16 @@ function onLoad() {
   if (!f) return
   try {
     const doc = f.contentDocument
-    height.value = Math.min(Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0) + 8, 2400)
+    // ERPNext's print view has its own Print / PDF buttons: not needed here
+    const st = doc.createElement('style')
+    st.textContent = '.action-banner, .print-format-gutter > .btn, .print-preview-sidebar { display: none !important; }'
+    doc.head.appendChild(st)
+    if (design.value === 'print_format') {
+      width.value = Math.max(doc.documentElement.scrollWidth, doc.body?.scrollWidth || 0, 300)
+      const room = box.value?.parentElement?.clientWidth || width.value
+      zoom.value = Math.min(1, room / width.value) // A4 formats are shrunk to fit the window (printing is not affected)
+    }
+    height.value = Math.min(Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0) + 8, 4000)
   } catch { /* ignore */ }
   f.dataset.ready = '1'
 }
@@ -42,9 +54,11 @@ function onLoad() {
   <div v-if="error" class="mx-auto mt-2 flex max-w-[300px] items-start gap-1.5 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
     <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" /> Custom receipt failed, showing the built-in one: {{ error }}
   </div>
-  <div v-else-if="design !== 'builtin'" class="force-light mx-auto w-fit bg-white">
+  <div v-else-if="design !== 'builtin'" ref="box" class="force-light mx-auto overflow-hidden bg-white"
+    :style="design === 'print_format' ? { width: width * zoom + 'px', height: height * zoom + 'px' } : {}">
     <div v-if="loading" class="flex h-40 w-[300px] items-center justify-center text-slate-400"><Loader2 class="h-5 w-5 animate-spin" /></div>
-    <iframe v-else-if="html" id="receipt-frame" ref="frame" :srcdoc="html" :style="{ height: height + 'px' }"
-      class="block border-0 bg-white" :class="design === 'print_format' ? 'w-[640px] max-w-full' : 'w-[310px]'" title="Receipt" @load="onLoad" />
+    <iframe v-else-if="html" id="receipt-frame" ref="frame" :srcdoc="html"
+      :style="design === 'print_format' ? { width: width + 'px', height: height + 'px', transform: `scale(${zoom})`, transformOrigin: '0 0' } : { height: height + 'px' }"
+      class="block border-0 bg-white" :class="design === 'print_format' ? '' : 'w-[310px]'" title="Receipt" @load="onLoad" />
   </div>
 </template>

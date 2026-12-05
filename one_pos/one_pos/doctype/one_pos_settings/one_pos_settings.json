@@ -32,7 +32,6 @@
   "receipt_design_section",
   "receipt_design",
   "receipt_print_format",
-  "receipt_html",
   "shift_section",
   "blind_count",
   "require_opening_amount",
@@ -324,9 +323,9 @@
    "fieldname": "receipt_design",
    "fieldtype": "Select",
    "label": "Receipt design",
-   "options": "builtin\ncustom\nprint_format",
+   "options": "builtin\nprint_format",
    "default": "builtin",
-   "description": "builtin: One POS receipt. custom: your own HTML / CSS (Jinja). print_format: an ERPNext Print Format of Sales Invoice."
+   "description": "builtin: One POS receipt. print_format: an ERPNext Print Format of Sales Invoice."
   },
   {
    "fieldname": "receipt_print_format",
@@ -334,14 +333,6 @@
    "label": "Print Format",
    "options": "Print Format",
    "depends_on": "eval:doc.receipt_design=='print_format'"
-  },
-  {
-   "fieldname": "receipt_html",
-   "fieldtype": "Code",
-   "label": "Receipt HTML (Jinja)",
-   "options": "HTML",
-   "depends_on": "eval:doc.receipt_design=='custom'",
-   "description": "Only a System Manager can change this template."
   },
   {
    "fieldname": "backup_section",
@@ -372,7 +363,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-02 12:30:00.000000",
+ "modified": "2026-12-05 11:30:00.000000",
  "modified_by": "Administrator",
  "module": "One POS",
  "name": "One POS Settings",

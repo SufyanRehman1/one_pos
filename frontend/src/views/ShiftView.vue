@@ -1,4 +1,5 @@
 <script setup>
+import { printReceipt } from '@/utils/print'
 // Shift: open / close with ERPNext POS Opening & Closing Entry, Z-report, history.
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
@@ -70,7 +71,7 @@ async function close() {
 async function openZ(name) {
   try { z.value = await api.closingSummary(name) } catch (e) { toastError(e) }
 }
-function printZ() { nextTick(() => window.print()) }
+function printZ() { nextTick(printReceipt) }
 function diffClass(v) { return Math.abs(v) < 1 ? 'text-emerald-600' : v < 0 ? 'text-rose-600' : 'text-amber-600' }
 </script>
 

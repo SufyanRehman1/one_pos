@@ -4,7 +4,9 @@ export function money(v, withSymbol = true) {
   const s = useSession()
   const n = Number(v || 0)
   const num = n.toLocaleString('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-  return withSymbol ? `${s.profile?.currency_symbol || ''} ${num}`.trim() : num
+  // the rupee sign is written as "Rs": receipt / printer fonts often lack the ₨ glyph
+  const sym = String(s.profile?.currency_symbol || '').replace('\u20a8', 'Rs')
+  return withSymbol ? `${sym} ${num}`.trim() : num
 }
 
 export function qty(v) {

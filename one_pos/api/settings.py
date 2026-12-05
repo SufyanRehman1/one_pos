@@ -47,12 +47,7 @@ FIELDS = {
 	"backup_with_files": "check",
 	"backup_keep_days": "int",
 }
-DESIGNS = ("builtin", "custom", "print_format")
-
-
-def can_edit_template():
-	"""Receipt templates run on the server with Jinja, so only a System Manager may change them."""
-	return frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+DESIGNS = ("builtin", "print_format")
 
 
 def settings():
@@ -65,10 +60,9 @@ def _as_dict(doc):
 	for key, kind in FIELDS.items():
 		v = doc.get(key)
 		out[key] = cint(v) if kind in ("check", "int") else flt(v) if kind == "float" else (v or "")
-	out["receipt_design"] = out["receipt_design"] or "builtin"
+	# "custom" (HTML template) was removed in 1.6: old settings fall back to the built-in receipt
+	out["receipt_design"] = out["receipt_design"] if out["receipt_design"] in DESIGNS else "builtin"
 	out["backup_keep_days"] = out["backup_keep_days"] or 7
-	out["receipt_html"] = doc.get("receipt_html") or ""
-	out["can_edit_template"] = 1 if can_edit_template() else 0
 	out["expense_categories"] = [
 		{"category": r.category, "account": r.account} for r in doc.expense_categories
 	]
@@ -92,21 +86,11 @@ def save_settings(data):
 		v = data[key]
 		doc.set(key, cint(v) if kind in ("check", "int") else flt(v) if kind == "float" else (v or None))
 	if doc.receipt_design not in DESIGNS:
-		frappe.throw(_("Unknown receipt design"))
+		doc.receipt_design = "builtin"
 	if doc.receipt_design == "print_format":
 		pf = frappe.db.get_value("Print Format", doc.receipt_print_format or "", ["doc_type", "disabled"], as_dict=True)
 		if not pf or pf.doc_type != "Sales Invoice" or pf.disabled:
 			frappe.throw(_("Choose an enabled Print Format for Sales Invoice"))
-	if "receipt_html" in data and (data.receipt_html or "") != (doc.receipt_html or ""):
-		if not can_edit_template():
-			frappe.throw(_("Only a System Manager can change the receipt template"), frappe.PermissionError)
-		if data.receipt_html:
-			from one_pos.api.receipt import check_template
-
-			check_template(data.receipt_html)
-		doc.receipt_html = data.receipt_html or None
-	if doc.receipt_design == "custom" and not (doc.receipt_html or "").strip():
-		frappe.throw(_("Write the receipt template first (or load the starter template)"))
 	if not cint(doc.backup_keep_days):
 		doc.backup_keep_days = 7
 	doc.backup_keep_days = min(max(cint(doc.backup_keep_days), 1), 365)
@@ -170,7 +154,6 @@ def upload_logo(field: str = "receipt_logo"):
 def public_settings():
 	"""Subset sent with the POS Profile details to every user."""
 	s = _as_dict(settings())
-	s.pop("receipt_html", None)  # can be large; the receipt is rendered on the server
 	if not is_manager():
 		s["expense_categories"] = [{"category": r["category"]} for r in s["expense_categories"]]
 	return s

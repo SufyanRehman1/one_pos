@@ -7,7 +7,7 @@ import { fmtDateTime } from '@/utils/format'
 import { useSession } from '@/stores/session'
 import { toast, toastError } from '@/stores/toast'
 import { PALETTES, applyBrand } from '@/stores/ui'
-import { Loader2, Save, Plus, Trash2, ShoppingCart, Receipt, Wallet, Undo2, Banknote, Tag, ImagePlus, X, Undo, Palette, Check, DatabaseBackup, Download, RefreshCw, Code2, FileText, Sparkles, ExternalLink } from 'lucide-vue-next'
+import { Loader2, Save, Plus, Trash2, ShoppingCart, Receipt, Wallet, Undo2, Banknote, Tag, ImagePlus, X, Undo, Palette, Check, DatabaseBackup, Download, ExternalLink, Eye } from 'lucide-vue-next'
 
 const s = useSession()
 const form = ref(null)
@@ -52,42 +52,22 @@ async function save() {
   } catch (e) { toastError(e) } finally { saving.value = false }
 }
 // ---------------------------------------------------------------- receipt design
-const DESIGNS = [
-  { key: 'builtin', label: 'One POS receipt', icon: Receipt, hint: 'Ready-made thermal receipt. Uses the logo, header and footer above.' },
-  { key: 'custom', label: 'Custom HTML / CSS', icon: Code2, hint: 'Your own layout in HTML + CSS with Jinja values like {{ doc.grand_total }}.' },
-  { key: 'print_format', label: 'ERPNext Print Format', icon: FileText, hint: 'Any Sales Invoice Print Format made in ERPNext (Print Format Builder or HTML).' },
-]
 const printFormats = ref([])
-const preview = ref({ html: null, error: '', invoice: '', loading: false })
-let previewTimer = null
-async function loadPreview() {
-  const f = form.value
-  if (!f || f.receipt_design === 'builtin') return
-  if (f.receipt_design === 'print_format' && !f.receipt_print_format) { preview.value = { html: null, error: 'Choose a Print Format', invoice: '' }; return }
-  preview.value.loading = true
-  try {
-    const r = await api.previewReceipt({ design: f.receipt_design, template: f.can_edit_template ? f.receipt_html : undefined, print_format: f.receipt_print_format })
-    preview.value = { html: r.html, error: r.error || '', invoice: r.invoice, loading: false }
-  } catch (e) { preview.value = { html: null, error: e.message, invoice: '', loading: false } }
+const pfLoaded = ref(false)
+async function loadPrintFormats() {
+  try { printFormats.value = await api.printFormats() } catch (e) { toastError(e) } finally { pfLoaded.value = true }
 }
-watch(() => form.value && [form.value.receipt_design, form.value.receipt_html, form.value.receipt_print_format, tab.value], () => {
-  if (tab.value !== 'receipt') return
-  clearTimeout(previewTimer)
-  previewTimer = setTimeout(loadPreview, 600)
-}, { deep: true })
-async function loadStarter() {
-  if ((form.value.receipt_html || '').trim() && !(await confirmDialog({ title: 'Replace the template?', message: 'Your current template text will be replaced by the starter template.', confirmText: 'Replace' }))) return
-  try { form.value.receipt_html = await api.starterTemplate() } catch (e) { toastError(e) }
-}
-async function pickDesign(k) {
+function pickDesign(k) {
   form.value.receipt_design = k
-  if (k === 'custom' && !(form.value.receipt_html || '').trim() && form.value.can_edit_template) form.value.receipt_html = await api.starterTemplate()
-  if (k === 'print_format' && !printFormats.value.length) printFormats.value = await api.printFormats().catch(() => [])
+  if (k === 'print_format' && !pfLoaded.value) loadPrintFormats()
 }
-function onTab(e) { // let Tab insert spaces in the template editor
-  const t = e.target; const st = t.selectionStart
-  t.setRangeText('  ', st, t.selectionEnd, 'end')
-  form.value.receipt_html = t.value
+async function previewFormat() {
+  // ERPNext's own print view of the latest bill, in a new tab
+  const w = window.open('', '_blank')
+  try {
+    const inv = await api.latestReceiptInvoice()
+    w.location = `/printview?doctype=Sales%20Invoice&name=${encodeURIComponent(inv)}&format=${encodeURIComponent(form.value.receipt_print_format)}&trigger_print=0`
+  } catch (e) { w?.close(); toastError(e) }
 }
 
 // ---------------------------------------------------------------- backups
@@ -121,12 +101,9 @@ function size(n) { return n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Ma
 const KIND = { database: 'Database', files: 'Public files', private: 'Private files', config: 'Site config' }
 watch(tab, (t) => {
   if (t === 'backup') loadBackups()
-  if (t === 'receipt') {
-    if (form.value?.receipt_design === 'print_format' && !printFormats.value.length) api.printFormats().then((r) => (printFormats.value = r)).catch(() => {})
-    loadPreview()
-  }
+  if (t === 'receipt' && !pfLoaded.value) loadPrintFormats()
 })
-onBeforeUnmount(() => { clearTimeout(backupPoll); clearTimeout(previewTimer) })
+onBeforeUnmount(() => clearTimeout(backupPoll))
 
 function reset() { form.value = JSON.parse(original.value); applyBrand(form.value.theme_color || 'blue') }
 function pickColor(c) { form.value.theme_color = c; applyBrand(c) } // live preview; saved with the rest
@@ -234,67 +211,33 @@ async function onLogo(e) {
         <!-- RECEIPT -->
         <div v-else-if="tab === 'receipt'" class="space-y-5">
           <h2 class="text-lg font-semibold">Receipt</h2>
-          <div>
+          <div class="rounded-xl border border-slate-200 p-4">
             <label class="label">Receipt design</label>
-            <div class="grid gap-2 sm:grid-cols-3">
-              <button v-for="d in DESIGNS" :key="d.key" class="rounded-xl p-3 text-left ring-1 transition"
-                :class="form.receipt_design === d.key ? 'bg-brand-50 ring-2 ring-brand-500' : 'ring-slate-200 hover:ring-slate-300'" @click="pickDesign(d.key)">
-                <div class="flex items-center gap-2 text-sm font-semibold"><component :is="d.icon" class="h-4 w-4 text-brand-600" /> {{ d.label }}</div>
-                <div class="mt-1 text-xs text-slate-500">{{ d.hint }}</div>
-              </button>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <label class="flex cursor-pointer items-start gap-2.5 rounded-lg p-3 ring-1" :class="form.receipt_design === 'builtin' ? 'bg-brand-50 ring-2 ring-brand-500' : 'ring-slate-200'">
+                <input type="radio" class="mt-0.5" :checked="form.receipt_design === 'builtin'" @change="pickDesign('builtin')" />
+                <span><b class="text-sm">One POS receipt</b><small class="block text-xs text-slate-500">Ready-made thermal receipt with the logo, header and footer below.</small></span>
+              </label>
+              <label class="flex cursor-pointer items-start gap-2.5 rounded-lg p-3 ring-1" :class="form.receipt_design === 'print_format' ? 'bg-brand-50 ring-2 ring-brand-500' : 'ring-slate-200'">
+                <input type="radio" class="mt-0.5" :checked="form.receipt_design === 'print_format'" @change="pickDesign('print_format')" />
+                <span><b class="text-sm">ERPNext Print Format</b><small class="block text-xs text-slate-500">Make the format in ERPNext, choose it here; bills print with it.</small></span>
+              </label>
             </div>
-          </div>
-
-          <div v-if="form.receipt_design !== 'builtin'" class="grid gap-4 lg:grid-cols-[1fr_330px]">
-            <div class="min-w-0 space-y-2">
-              <template v-if="form.receipt_design === 'custom'">
-                <div class="flex items-center justify-between gap-2">
-                  <label class="label mb-0">Template (HTML + CSS + Jinja)</label>
-                  <button v-if="form.can_edit_template" class="btn-ghost text-sm" @click="loadStarter"><Sparkles class="h-4 w-4" /> Starter template</button>
-                </div>
-                <textarea v-model="form.receipt_html" :readonly="!form.can_edit_template" spellcheck="false" rows="22"
-                  class="input font-mono text-[12px] leading-5" :class="form.can_edit_template ? '' : 'bg-slate-50 text-slate-500'" @keydown.tab.prevent="onTab" />
-                <p v-if="!form.can_edit_template" class="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
-                  Only a System Manager (for example Administrator) can change this template, because it runs on the server. You can still choose this design and preview it.
-                </p>
-                <details class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                  <summary class="cursor-pointer font-medium text-slate-700">Values you can use</summary>
-                  <div v-pre class="mt-2 grid gap-1 font-mono sm:grid-cols-2">
-                    <span>{{ doc.name }} · invoice no.</span><span>{{ doc.customer_name }}</span>
-                    <span>{% for d in doc.items %} … {% endfor %}</span><span>{{ d.item_name }} {{ qty(d.qty) }} {{ money(d.amount) }}</span>
-                    <span>{{ money(doc.grand_total) }}</span><span>{{ doc.discount_amount }} {{ doc.coupon_code }}</span>
-                    <span>{% for p in doc.payments %}</span><span>{{ doc.change_amount }}</span>
-                    <span>{{ inv.cashier }} · cashier name</span><span>{{ company.company_name }} {{ company.tax_id }}</span>
-                    <span>{{ settings.receipt_logo }}</span><span>{{ settings.receipt_footer }} {{ address }}</span>
-                  </div>
-                  <p class="mt-2">Put your CSS in a <code>&lt;style&gt;</code> tag. Set the paper with <code>@page { size: 80mm auto; margin: 2mm; }</code>.</p>
-                </details>
-              </template>
-              <template v-else>
-                <label class="label">Print Format (Sales Invoice)</label>
+            <div v-if="form.receipt_design === 'print_format'" class="mt-3 flex flex-wrap items-end gap-2">
+              <div class="min-w-60 flex-1">
+                <label class="label">Print Format</label>
                 <select v-model="form.receipt_print_format" class="input">
                   <option value="">Choose…</option>
                   <option v-for="pf in printFormats" :key="pf" :value="pf">{{ pf }}</option>
                 </select>
-                <div class="flex flex-wrap gap-3 text-sm">
-                  <a v-if="form.receipt_print_format" :href="`/app/print-format/${encodeURIComponent(form.receipt_print_format)}`" target="_blank" class="inline-flex items-center gap-1 text-brand-700 hover:underline"><ExternalLink class="h-3.5 w-3.5" /> Edit in ERPNext</a>
-                  <a href="/app/print-format/new?doc_type=Sales%20Invoice" target="_blank" class="inline-flex items-center gap-1 text-brand-700 hover:underline"><ExternalLink class="h-3.5 w-3.5" /> New Print Format</a>
-                </div>
-                <p class="text-xs text-slate-500">Print Formats are made in ERPNext (Print Format Builder, or "Custom Format" with your own HTML/CSS). For thermal printers set the page size in its CSS.</p>
-              </template>
-            </div>
-            <div>
-              <div class="mb-1 flex items-center justify-between">
-                <span class="label mb-0">Preview <span v-if="preview.invoice" class="font-normal text-slate-400">· {{ preview.invoice }}</span></span>
-                <button class="btn-ghost p-1" title="Refresh preview" @click="loadPreview"><RefreshCw class="h-4 w-4" :class="preview.loading ? 'animate-spin' : ''" /></button>
               </div>
-              <div class="max-h-[34rem] overflow-auto rounded-xl bg-slate-100 p-2">
-                <pre v-if="preview.error" class="whitespace-pre-wrap rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{{ preview.error }}</pre>
-                <iframe v-else-if="preview.html" :srcdoc="preview.html" class="force-light mx-auto block h-[32rem] w-full border-0 bg-white" title="Receipt preview" />
-                <div v-else class="flex h-40 items-center justify-center text-slate-400"><Loader2 class="h-5 w-5 animate-spin" /></div>
-              </div>
+              <button class="btn-secondary" :disabled="!form.receipt_print_format" @click="previewFormat"><Eye class="h-4 w-4" /> Preview</button>
+              <a v-if="form.receipt_print_format" :href="`/app/print-format/${encodeURIComponent(form.receipt_print_format)}`" target="_blank" class="btn-ghost"><ExternalLink class="h-4 w-4" /> Edit</a>
+              <a href="/app/print-format/new?doc_type=Sales%20Invoice" target="_blank" class="btn-ghost"><Plus class="h-4 w-4" /> New format</a>
             </div>
+            <p v-if="form.receipt_design === 'print_format' && pfLoaded && !printFormats.length" class="mt-2 text-xs text-amber-700">No Print Format for Sales Invoice yet. Click "New format", make one in ERPNext, then come back and choose it.</p>
           </div>
+          <template v-if="form.receipt_design === 'builtin'">
           <div class="flex items-center gap-4">
             <div class="flex h-20 w-32 items-center justify-center overflow-hidden rounded-lg bg-slate-50 ring-1 ring-slate-200">
               <img v-if="form.receipt_logo" :src="form.receipt_logo" class="max-h-full max-w-full object-contain" alt="" />
@@ -314,6 +257,7 @@ async function onLogo(e) {
           </div>
           <label class="setting"><input v-model="form.receipt_show_address" type="checkbox" :true-value="1" :false-value="0" /><span><b>Show company address</b></span></label>
           <label class="setting"><input v-model="form.receipt_show_tax_id" type="checkbox" :true-value="1" :false-value="0" /><span><b>Show NTN / tax ID</b></span></label>
+          </template>
         </div>
 
         <!-- BACKUP -->

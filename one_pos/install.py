@@ -1,3 +1,5 @@
+import os
+
 import frappe
 
 MANAGER = "One POS Manager"
@@ -65,10 +67,45 @@ RIGHTS = (
 )  # fmt: skip
 
 
+PRINT_FORMAT = "One POS Thermal Receipt"
+
+
 def after_install():
 	create_roles()
 	apply_permissions()
+	create_print_format()
 	frappe.db.commit()
+
+
+def create_print_format():
+	"""Ship an 80 mm receipt as an ordinary (editable) Print Format of Sales Invoice.
+
+	Updated with the app as long as nobody has edited it in ERPNext; edits are kept."""
+	path = os.path.join(os.path.dirname(__file__), "print_formats", "one_pos_thermal_receipt.html")
+	with open(path, encoding="utf-8") as f:
+		html = f.read()
+	if frappe.db.exists("Print Format", PRINT_FORMAT):
+		pf = frappe.db.get_value("Print Format", PRINT_FORMAT, ["html", "creation", "modified"], as_dict=True)
+		# never edited in ERPNext (modified == creation): bring it up to date with this version
+		if pf.creation == pf.modified and pf.html != html:
+			frappe.db.set_value("Print Format", PRINT_FORMAT, "html", html, update_modified=False)
+		return
+	frappe.get_doc(
+		{
+			"doctype": "Print Format",
+			"name": PRINT_FORMAT,
+			"doc_type": "Sales Invoice",
+			"module": "One POS",
+			"standard": "No",
+			"custom_format": 1,
+			"print_format_type": "Jinja",
+			"html": html,
+			"margin_top": 0,
+			"margin_bottom": 0,
+			"margin_left": 0,
+			"margin_right": 0,
+		}
+	).insert(ignore_permissions=True)
 
 
 def create_roles():

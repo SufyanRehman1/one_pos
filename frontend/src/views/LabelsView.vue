@@ -1,4 +1,5 @@
 <script setup>
+import { printLabels } from '@/utils/print'
 // Barcode label printing: thermal label rolls (one label per page) or A4 sticker sheets.
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
@@ -119,16 +120,7 @@ watch([labels, settings], () => nextTick(() => { drawAll(); fitLabels() }), { de
 onMounted(() => document.fonts?.ready?.then(() => nextTick(fitLabels)))
 
 function print() {
-  const sz = size.value
-  let style = document.getElementById('label-page-style')
-  if (!style) { style = document.createElement('style'); style.id = 'label-page-style'; document.head.appendChild(style) }
-  style.textContent = sz.sheet
-    ? '@media print { @page { size: A4; margin: 10mm 5mm; } }'
-    : `@media print { @page { size: ${sz.w}mm ${sz.h}mm; margin: 0; } }`
-  nextTick(() => {
-    window.print()
-    setTimeout(() => style.remove(), 500)
-  })
+  nextTick(() => printLabels(document.getElementById('labels-print'), size.value))
 }
 const sheetStyle = computed(() => size.value.sheet
   ? { display: 'grid', gridTemplateColumns: `repeat(${size.value.cols}, ${size.value.w}mm)`, width: `${size.value.cols * size.value.w}mm` }

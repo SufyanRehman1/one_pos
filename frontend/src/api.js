@@ -112,8 +112,7 @@ export const api = {
   uploadLogo: (file, field = 'receipt_logo') => upload('one_pos.api.settings.upload_logo', file, { field }),
   // receipt design
   renderReceipt: (invoice) => call('one_pos.api.receipt.render_receipt', { invoice }),
-  previewReceipt: (args) => call('one_pos.api.receipt.preview_receipt', args),
-  starterTemplate: () => call('one_pos.api.receipt.starter_template'),
+  latestReceiptInvoice: () => call('one_pos.api.receipt.latest_invoice'),
   printFormats: () => call('one_pos.api.receipt.print_formats'),
   // backups
   listBackups: () => call('one_pos.api.backup.list_backups'),
@@ -136,6 +135,11 @@ export const api = {
   getItem: (profile, item_code) => call('one_pos.api.items.get_item', { profile, item_code }),
   saveItem: (profile, data) => call('one_pos.api.items.save_item', { profile, data }),
   updatePrices: (profile, rows) => call('one_pos.api.items.update_prices', { profile, rows }),
+  // variants
+  itemAttributes: () => call('one_pos.api.items.item_attributes'),
+  addAttributeValue: (attribute, value) => call('one_pos.api.items.add_attribute_value', { attribute, value }),
+  templateVariants: (profile, template) => call('one_pos.api.items.template_variants', { profile, template }),
+  createVariants: (profile, template, rows) => call('one_pos.api.items.create_variants', { profile, template, rows }),
   bulkPrice: (a) => call('one_pos.api.items.bulk_change_price', a),
   masters: () => call('one_pos.api.items.get_masters'),
   createItemGroup: (item_group_name) => call('one_pos.api.items.create_item_group', { item_group_name }),

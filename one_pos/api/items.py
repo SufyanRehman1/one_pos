@@ -1,5 +1,7 @@
 """Item master and pricing (manager only)."""
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import cint, flt, nowdate
@@ -24,7 +26,11 @@ def list_items(
 	show_disabled=0,
 	start=0,
 	page_length=50,
+	include_templates=0,
+	show_variants=1,
 ):
+	"""include_templates: also list items with variants (Items screen). show_variants=0 hides variants
+	unless searching, so the Items screen shows one line per template."""
 	require_manager()
 	p = get_profile(profile)
 	start, page_length = paginate(start, page_length)
@@ -45,6 +51,10 @@ def list_items(
 	if groups:
 		conditions += " and i.item_group in %(groups)s"
 		values["groups"] = tuple(groups)
+	if not cint(include_templates):
+		conditions += " and i.has_variants = 0"
+	if not cint(show_variants) and not search:
+		conditions += " and coalesce(i.variant_of, '') = ''"
 
 	price_sql = """coalesce((
 		select ip.price_list_rate from `tabItem Price` ip
@@ -57,7 +67,10 @@ def list_items(
 	rows = frappe.db.sql(
 		f"""
 		select i.name as item_code, i.item_name, i.item_group, i.stock_uom, i.is_stock_item,
-			i.disabled, i.image, i.valuation_rate, i.last_purchase_rate,
+			i.disabled, i.image, i.valuation_rate, i.last_purchase_rate, i.has_variants, i.variant_of,
+			(select count(*) from `tabItem` v where v.variant_of = i.name and v.disabled = 0) as variant_count,
+			(select group_concat(va.attribute_value order by va.idx separator ' · ')
+				from `tabItem Variant Attribute` va where va.parent = i.name and coalesce(va.attribute_value, '') != '') as variant_label,
 			{price_sql.format(pl="selling")} as selling_rate,
 			{price_sql.format(pl="buying")} as buying_rate,
 			coalesce((select sum(b.actual_qty) from `tabBin` b
@@ -65,13 +78,31 @@ def list_items(
 				where b.item_code = i.name and w.company = %(company)s), 0) as stock_qty,
 			(select ib.barcode from `tabItem Barcode` ib where ib.parent = i.name order by ib.idx limit 1) as barcode
 		from `tabItem` i
-		where i.has_variants = 0 {conditions}
+		where 1 = 1 {conditions}
 		order by i.modified desc
 		limit %(page_length)s offset %(start)s
 		""",
 		values,
 		as_dict=True,
 	)
+	templates = [r.item_code for r in rows if r.has_variants]
+	if templates:
+		# a template has no price or stock of its own: show its variants' total stock and price range
+		agg = frappe.db.sql(
+			f"""select i.variant_of, min(nullif({price_sql.format(pl="selling")}, 0)) as rate_min,
+				max({price_sql.format(pl="selling")}) as rate_max,
+				sum(coalesce((select sum(b.actual_qty) from `tabBin` b join `tabWarehouse` w on w.name = b.warehouse
+					where b.item_code = i.name and w.company = %(company)s), 0)) as stock_qty
+			from `tabItem` i where i.variant_of in %(templates)s and i.disabled = 0 group by i.variant_of""",
+			{**values, "templates": tuple(templates)},
+			as_dict=True,
+		)
+		by = {a.variant_of: a for a in agg}
+		for r in rows:
+			if r.has_variants and r.item_code in by:
+				r.selling_rate = flt(by[r.item_code].rate_min)
+				r.rate_max = flt(by[r.item_code].rate_max)
+				r.stock_qty = flt(by[r.item_code].stock_qty)
 	for r in rows:
 		cost = flt(r.buying_rate) or flt(r.valuation_rate) or flt(r.last_purchase_rate)
 		r.margin_percent = (
@@ -100,6 +131,12 @@ def get_item(profile: str, item_code: str):
 		"selling_rate": get_price(item.name, p.selling_price_list),
 		"buying_rate": get_price(item.name, buying_price_list()),
 		"valuation_rate": flt(item.valuation_rate),
+		"has_variants": item.has_variants,
+		"variant_of": item.variant_of,
+		"attributes": [d.attribute for d in item.attributes] if item.has_variants else [],
+		"variant_label": " · ".join(d.attribute_value for d in item.attributes if d.attribute_value) if item.variant_of else "",
+		"variant_rate": flt(item.standard_rate) if item.has_variants else 0,
+		"variant_count": frappe.db.count("Item", {"variant_of": item.name}) if item.has_variants else 0,
 	}
 
 
@@ -127,6 +164,24 @@ def save_item(profile: str, data):
 	else:
 		item = frappe.get_doc("Item", data.item_code)
 
+	has_variants = cint(data.get("has_variants")) if data.get("has_variants") is not None else cint(item.has_variants)
+	if has_variants:
+		attributes = [a for a in (data.get("attributes") or [a.attribute for a in item.attributes]) if a]
+		if not attributes:
+			frappe.throw(_("Choose at least one attribute (for example Size or Colour) for an item with variants"))
+		for a in attributes:
+			if not frappe.db.exists("Item Attribute", a):
+				frappe.throw(_("Attribute {0} not found").format(a))
+		item.has_variants = 1
+		item.variant_based_on = "Item Attribute"
+		if [d.attribute for d in item.attributes] != attributes:
+			item.set("attributes", [{"attribute": a} for a in attributes])
+		# kept on the template as the starting price for new variants (no Item Price on templates)
+		item.standard_rate = flt(data.get("variant_rate", data.get("selling_rate")))
+	elif item.has_variants and not is_new:
+		item.has_variants = 0  # ERPNext refuses this when variants exist
+		item.set("attributes", [])
+
 	item.item_name = data.item_name.strip()
 	item.item_group = data.item_group or item.item_group or _default_item_group()
 	item.stock_uom = data.stock_uom or item.stock_uom or "Nos"
@@ -140,7 +195,7 @@ def save_item(profile: str, data):
 	if flt(data.get("buying_rate")) and not flt(item.valuation_rate):
 		item.valuation_rate = flt(data.buying_rate)
 
-	barcode = (data.get("barcode") or "").strip()
+	barcode = "" if has_variants else (data.get("barcode") or "").strip()
 	current = item.barcodes[0].barcode if item.barcodes else ""
 	if barcode != current:
 		if barcode:
@@ -149,7 +204,7 @@ def save_item(profile: str, data):
 				frappe.throw(_("Barcode {0} is already used by item {1}").format(barcode, owner))
 		item.set("barcodes", [{"barcode": barcode}] if barcode else [])
 	# no barcode yet: make one (new items always, existing items when asked, e.g. to print a label)
-	auto = cint(data.get("auto_barcode", 1 if is_new else 0))
+	auto = 0 if has_variants else cint(data.get("auto_barcode", 1 if is_new else 0))
 	created_barcode = None
 	if auto and not item.barcodes:
 		created_barcode = _new_internal_barcode()
@@ -158,12 +213,13 @@ def save_item(profile: str, data):
 	item.flags.ignore_permissions = True
 	item.save()
 
-	set_price(item.name, p.selling_price_list, data.get("selling_rate"))
-	if buying_price_list():
-		set_price(item.name, buying_price_list(), data.get("buying_rate"))
+	if not has_variants:  # prices and stock live on the variants
+		set_price(item.name, p.selling_price_list, data.get("selling_rate"))
+		if buying_price_list():
+			set_price(item.name, buying_price_list(), data.get("buying_rate"))
 
 	opening_qty = flt(data.get("opening_qty"))
-	if is_new and opening_qty > 0 and item.is_stock_item:
+	if is_new and opening_qty > 0 and item.is_stock_item and not has_variants:
 		rate = flt(data.get("buying_rate")) or flt(data.get("selling_rate"))
 		_material_receipt(p, item.name, opening_qty, rate, _("Opening stock from One POS"))
 
@@ -172,7 +228,163 @@ def save_item(profile: str, data):
 		"item_name": item.item_name,
 		"barcode": item.barcodes[0].barcode if item.barcodes else "",
 		"barcode_created": created_barcode,
+		"has_variants": item.has_variants,
 	}
+
+
+# ---------------------------------------------------------------- variants
+@frappe.whitelist()
+def item_attributes():
+	"""Item Attributes (Size, Colour, ...) with their values, for the variant forms."""
+	require_manager()
+	attrs = frappe.get_all("Item Attribute", fields=["name", "numeric_values"], order_by="name", ignore_permissions=True)
+	values = frappe.get_all(
+		"Item Attribute Value",
+		fields=["parent", "attribute_value", "abbr"],
+		order_by="parent, idx",
+		ignore_permissions=True,
+	)
+	by = {}
+	for v in values:
+		by.setdefault(v.parent, []).append({"value": v.attribute_value, "abbr": v.abbr})
+	return [
+		{"name": a.name, "numeric": cint(a.numeric_values), "values": by.get(a.name, [])}
+		for a in attrs
+		if not cint(a.numeric_values)  # number ranges are not used by One POS
+	]
+
+
+def _abbr(value, taken):
+	base = re.sub(r"[^A-Za-z0-9]", "", value).upper() or "V"
+	abbr = base if len(base) <= 4 else base[:3]
+	n = 1
+	while abbr in taken:
+		n += 1
+		abbr = f"{base[:3]}{n}"
+	return abbr
+
+
+@frappe.whitelist(methods=["POST"])
+def add_attribute_value(attribute: str, value: str, abbr: str | None = None):
+	"""Add a value (e.g. "XXL") to an attribute; creates the attribute (e.g. "Fit") if it is new."""
+	require_manager()
+	attribute, value = (attribute or "").strip(), (value or "").strip()
+	if not attribute or not value:
+		frappe.throw(_("Attribute and value are required"))
+	if frappe.db.exists("Item Attribute", attribute):
+		doc = frappe.get_doc("Item Attribute", attribute)
+		if cint(doc.numeric_values):
+			frappe.throw(_("{0} uses number ranges; add values in ERPNext").format(attribute))
+	else:
+		doc = frappe.new_doc("Item Attribute")
+		doc.attribute_name = attribute
+	existing = {d.attribute_value.lower(): d for d in doc.item_attribute_values}
+	if value.lower() in existing:
+		return {"attribute": doc.name, "value": existing[value.lower()].attribute_value, "created": 0}
+	taken = {d.abbr for d in doc.item_attribute_values}
+	abbr = (abbr or "").strip().upper() or _abbr(value, taken)
+	if abbr in taken:
+		frappe.throw(_("Short code {0} is already used in {1}").format(abbr, attribute))
+	doc.append("item_attribute_values", {"attribute_value": value, "abbr": abbr})
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return {"attribute": doc.name, "value": value, "abbr": abbr, "created": 1}
+
+
+def _variant_rows(p, template):
+	buying = buying_price_list()
+	rows = frappe.db.sql(
+		"""select i.name as item_code, i.item_name, i.disabled, i.image,
+			(select ib.barcode from `tabItem Barcode` ib where ib.parent = i.name order by ib.idx limit 1) as barcode,
+			coalesce((select sum(b.actual_qty) from `tabBin` b join `tabWarehouse` w on w.name = b.warehouse
+				where b.item_code = i.name and w.company = %(company)s), 0) as stock_qty
+		from `tabItem` i where i.variant_of = %(t)s order by i.creation""",
+		{"t": template, "company": p.company},
+		as_dict=True,
+	)
+	attrs = frappe.get_all(
+		"Item Variant Attribute",
+		filters={"parent": ["in", [r.item_code for r in rows] or [""]]},
+		fields=["parent", "attribute", "attribute_value"],
+		order_by="idx",
+	)
+	by = {}
+	for a in attrs:
+		by.setdefault(a.parent, {})[a.attribute] = a.attribute_value
+	for r in rows:
+		r.attrs = by.get(r.item_code, {})
+		r.selling_rate = get_price(r.item_code, p.selling_price_list)
+		r.buying_rate = get_price(r.item_code, buying) if buying else 0
+	return rows
+
+
+@frappe.whitelist()
+def template_variants(profile: str, template: str):
+	require_manager()
+	p = get_profile(profile)
+	t = frappe.get_doc("Item", template)
+	if not t.has_variants:
+		frappe.throw(_("{0} is not an item with variants").format(t.item_name))
+	return {
+		"item_code": t.name,
+		"item_name": t.item_name,
+		"item_group": t.item_group,
+		"image": t.image,
+		"variant_rate": flt(t.standard_rate),
+		"attributes": [d.attribute for d in t.attributes],
+		"variants": _variant_rows(p, t.name),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def create_variants(profile: str, template: str, rows):
+	"""Create variants of a template.
+
+	rows: [{attrs: {Size: "M", Colour: "Black"}, rate, buying_rate, opening_qty, barcode}]
+	Existing combinations are skipped. Each new variant gets a price, a barcode and optional opening stock."""
+	from erpnext.controllers.item_variant import create_variant, get_variant
+
+	require_manager()
+	p = get_profile(profile)
+	t = frappe.get_doc("Item", template)
+	if not t.has_variants:
+		frappe.throw(_("{0} is not an item with variants").format(t.item_name))
+	rows = frappe.parse_json(rows) or []
+	if len(rows) > 200:
+		frappe.throw(_("Create at most 200 variants at a time"))
+	attributes = [d.attribute for d in t.attributes]
+	buying = buying_price_list()
+	created, skipped = [], []
+	for row in rows:
+		row = frappe._dict(row)
+		args = {a: (row.attrs or {}).get(a) for a in attributes}
+		missing = [a for a, v in args.items() if not v]
+		if missing:
+			frappe.throw(_("Choose a value for {0}").format(", ".join(missing)))
+		label = " · ".join(args[a] for a in attributes)
+		if get_variant(t.name, args=args):
+			skipped.append(label)
+			continue
+		v = create_variant(t.name, args)
+		v.item_name = f"{t.item_name} {' '.join(args[a] for a in attributes)}"[:140]
+		if not v.get("item_defaults"):
+			v.append("item_defaults", {"company": p.company, "default_warehouse": p.warehouse})
+		barcode = (row.barcode or "").strip()
+		if barcode:
+			owner = frappe.db.get_value("Item Barcode", {"barcode": barcode}, "parent")
+			if owner:
+				frappe.throw(_("Barcode {0} is already used by item {1}").format(barcode, owner))
+		v.set("barcodes", [{"barcode": barcode or _new_internal_barcode(), "barcode_type": "" if barcode else "EAN"}])
+		v.flags.ignore_permissions = True
+		v.insert()
+		rate = row.rate if row.get("rate") not in (None, "") else (t.standard_rate or None)
+		set_price(v.name, p.selling_price_list, rate)
+		if buying and row.get("buying_rate") not in (None, ""):
+			set_price(v.name, buying, row.buying_rate)
+		if flt(row.opening_qty) > 0 and v.is_stock_item:
+			_material_receipt(p, v.name, flt(row.opening_qty), flt(row.buying_rate) or flt(rate), _("Opening stock from One POS"))
+		created.append({"item_code": v.name, "item_name": v.item_name, "label": label, "barcode": v.barcodes[0].barcode})
+	return {"created": created, "skipped": skipped}
 
 
 @frappe.whitelist()

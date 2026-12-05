@@ -137,7 +137,7 @@ html.dark img.product-img { filter: none; }
   body * { visibility: hidden !important; }
   #receipt-print, #receipt-print * { visibility: visible !important; }
   #receipt-print { position: absolute; left: 0; top: 0; width: 76mm; }
-  @page { size: 80mm auto; margin: 2mm; }
+  @page { margin: 0; } /* receipts are printed from a sized frame (utils/print.js) */
   /* barcode labels: page size is injected by LabelsView */
   #labels-print, #labels-print * { visibility: visible !important; }
   #labels-print { position: absolute; left: 0; top: 0; }
