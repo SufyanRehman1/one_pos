@@ -1,0 +1,7 @@
+{#- Logo above the sign-in card: the One POS logo, or the shop's own logo and name -#}
+{%- if brand.custom_logo %}
+<div class="brand-custom"><img src="{{ brand.mark | e }}" alt=""><b>{{ brand.name | e }}</b></div>
+{%- else %}
+<img class="brand-logo on-light" src="{{ brand.logo | e }}" alt="{{ brand.name | e }}">
+<img class="brand-logo on-dark" src="{{ brand.logo_dark | e }}" alt="{{ brand.name | e }}">
+{%- endif %}

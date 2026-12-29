@@ -1,0 +1,133 @@
+{#-
+  One POS · Thermal Receipt (80 mm) — ERPNext Print Format for Sales Invoice
+  Print Format settings: DocType = Sales Invoice, Custom Format = ticked,
+  Print Format Type = Jinja. Paste this whole file into "HTML".
+  Logo / header / phone / footer come from One POS Settings → Receipt;
+  if those are empty the Company's logo, address, phone and NTN are used.
+  For 58 mm paper change --w below to 48mm.
+-#}
+{%- set company = frappe.get_doc("Company", doc.company) -%}
+{%- set op = {} -%}
+{%- if frappe.db.exists("DocType", "One POS Settings") -%}
+  {%- set op = frappe.get_doc("One POS Settings") -%}
+{%- endif -%}
+{%- set logo = op.receipt_logo or company.company_logo -%}
+{%- set phone = op.receipt_phone or company.phone_no -%}
+{%- set cashier = frappe.db.get_value("User", doc.owner, "full_name") or doc.owner -%}
+{%- set address = doc.company_address_display -%}
+{%- if not address -%}
+  {%- set addr_name = frappe.db.get_value("Dynamic Link", {"link_doctype": "Company", "link_name": doc.company, "parenttype": "Address"}, "parent") -%}
+  {%- if addr_name -%}
+    {%- set a = frappe.db.get_value("Address", addr_name, ["address_line1", "city"], as_dict=1) -%}
+    {%- set address = [a.address_line1, a.city] | select | join(", ") -%}
+  {%- endif -%}
+{%- endif -%}
+{%- set sign = -1 if doc.is_return else 1 -%}
+{%- set cur = (frappe.db.get_value("Currency", doc.currency, "symbol") or doc.currency) | replace("₨", "Rs") -%}
+
+{%- macro amt(v) -%}{{ frappe.utils.fmt_money((v or 0) | abs, precision=2) }}{%- endmacro -%}
+{%- macro num(v) -%}{{ "%g" | format((v or 0) | abs) }}{%- endmacro -%}
+
+<style>
+  /* page height is set by One POS when printing from the POS; from the ERPNext desk choose the 80 mm roll paper */
+  @page { margin: 0; }
+  .print-format, .print-format-gutter { padding: 0 !important; margin: 0 auto !important; max-width: none !important; width: auto !important; box-shadow: none !important; border: 0 !important; background: #fff !important; }
+  .rcpt { --w: 72mm; width: var(--w); margin: 0 0 0 4mm; padding: 3mm 0 4mm; color: #000; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; font-size: 11.5px; line-height: 1.35; }
+  .rcpt * { box-sizing: border-box; }
+  .rcpt div, .rcpt table, .rcpt td, .rcpt th { margin: 0; line-height: 1.35; }
+  .rcpt .rc-row { margin: 0 !important; padding: 1px 0; flex-wrap: nowrap; }
+  .rcpt .rc-c { text-align: center; }
+  .rcpt .rc-r { text-align: right; }
+  .rcpt .rc-b { font-weight: 700; }
+  .rcpt .rc-sm { font-size: 10px; }
+  .rcpt .rc-logo { max-height: 55px; max-width: 60%; margin: 0 auto 4px; display: block; }
+  .rcpt .rc-shop { font-size: 17px; font-weight: 800; letter-spacing: .3px; }
+  .rcpt .rc-pre { white-space: pre-line; }
+  .rcpt .rc-title { margin: 6px 0 2px; padding: 3px 0; border-top: 1px solid #000; border-bottom: 1px solid #000; font-weight: 800; letter-spacing: 2px; text-align: center; }
+  .rcpt .rc-return { background: #000; color: #fff; }
+  .rcpt .rc-dash { border-top: 1px dashed #000; margin: 5px 0; height: 0; }
+  .rcpt .rc-row { display: flex; justify-content: space-between; gap: 6px; }
+  .rcpt .rc-row > span:last-child { text-align: right; white-space: nowrap; }
+  .rcpt table { width: 100%; border-collapse: collapse; }
+  .rcpt th { color: #000 !important; background: none !important; font-size: 10px; text-transform: uppercase; text-align: left; padding: 2px 0; border-bottom: 1px solid #000; }
+  .rcpt td { padding: 1px 0; vertical-align: top; }
+  .rcpt .rc-item td { padding-top: 4px; font-weight: 600; }
+  .rcpt .rc-grand { font-size: 16px; font-weight: 800; padding: 3px 0; }
+  .rcpt .rc-box { border: 1px solid #000; padding: 3px 5px; margin-top: 4px; }
+  .rcpt .rc-foot { margin-top: 8px; text-align: center; white-space: pre-line; }
+  @media print { .rcpt { padding-top: 0; } }
+</style>
+
+<div class="rcpt">
+  {# ---------- header ---------- #}
+  <div class="rc-c">
+    {%- if logo %}<img class="rc-logo" src="{{ logo }}">{% endif %}
+    <div class="rc-shop">{{ company.company_name }}</div>
+    {%- if op.receipt_header %}<div class="rc-pre">{{ op.receipt_header }}</div>{% endif %}
+    {%- if address and op.get("receipt_show_address", 1) %}<div class="rc-sm">{{ address | striptags | replace("\n", ", ") }}</div>{% endif %}
+    {%- if phone %}<div class="rc-sm">Ph: {{ phone }}</div>{% endif %}
+    {%- if company.tax_id and op.get("receipt_show_tax_id", 1) %}<div class="rc-sm">NTN: {{ company.tax_id }}</div>{% endif %}
+  </div>
+
+  <div class="rc-title {{ 'rc-return' if doc.is_return }}">{{ _("RETURN / CREDIT NOTE") if doc.is_return else _("SALES RECEIPT") }}</div>
+
+  {# ---------- bill details ---------- #}
+  <div class="rc-row"><span>{{ _("Bill No") }}</span><span class="rc-b">{{ doc.name }}</span></div>
+  <div class="rc-row"><span>{{ _("Date") }}</span><span>{{ frappe.utils.formatdate(doc.posting_date, "dd-MM-yyyy") }} {{ frappe.utils.format_time(doc.posting_time, "hh:mm a") }}</span></div>
+  <div class="rc-row"><span>{{ _("Customer") }}</span><span>{{ doc.customer_name }}</span></div>
+  <div class="rc-row"><span>{{ _("Cashier") }}</span><span>{{ cashier }}</span></div>
+  {%- if doc.is_return and doc.return_against %}<div class="rc-row"><span>{{ _("Against") }}</span><span>{{ doc.return_against }}</span></div>{% endif %}
+
+  {# ---------- items ---------- #}
+  <table style="margin-top:5px">
+    <thead><tr><th>{{ _("Item") }}</th><th class="rc-r" style="width:13%">{{ _("Qty") }}</th><th class="rc-r" style="width:22%">{{ _("Rate") }}</th><th class="rc-r" style="width:24%">{{ _("Amount") }}</th></tr></thead>
+    <tbody>
+    {%- for d in doc.items %}
+      <tr class="rc-item"><td colspan="4">{{ loop.index }}. {{ d.item_name }}</td></tr>
+      <tr>
+        <td class="rc-sm">{% if d.uom and d.uom != d.stock_uom %}{{ d.uom }}{% endif %}{% if d.batch_no %} {{ _("Batch") }} {{ d.batch_no }}{% endif %}</td>
+        <td class="rc-r">{{ num(d.qty) }}</td>
+        <td class="rc-r">{{ amt(d.rate) }}</td>
+        <td class="rc-r">{{ amt(d.amount) }}</td>
+      </tr>
+      {%- if d.discount_percentage or (d.price_list_rate and d.price_list_rate > d.rate) %}
+      <tr><td colspan="4" class="rc-sm">&nbsp;&nbsp;{{ _("Price") }} {{ amt(d.price_list_rate) }}{% if d.discount_percentage %} · {{ _("Discount") }} {{ num(d.discount_percentage) }}%{% endif %}</td></tr>
+      {%- endif %}
+      {%- if d.serial_no %}<tr><td colspan="4" class="rc-sm">&nbsp;&nbsp;S/N: {{ d.serial_no | replace("\n", ", ") }}</td></tr>{% endif %}
+    {%- endfor %}
+    </tbody>
+  </table>
+
+  <div class="rc-dash"></div>
+  <div class="rc-row rc-sm"><span>{{ _("Items") }}: {{ doc.items | length }}</span><span>{{ _("Total Qty") }}: {{ num(doc.total_qty) }}</span></div>
+  <div class="rc-dash"></div>
+
+  {# ---------- totals ---------- #}
+  <div class="rc-row"><span>{{ _("Subtotal") }}</span><span>{{ "-" if doc.is_return }}{{ amt(doc.total) }}</span></div>
+  {%- if doc.discount_amount %}
+  <div class="rc-row"><span>{{ _("Discount") }}{% if doc.coupon_code %} ({{ doc.coupon_code }}){% elif doc.additional_discount_percentage %} ({{ num(doc.additional_discount_percentage) }}%){% endif %}</span><span>-{{ amt(doc.discount_amount) }}</span></div>
+  {%- elif doc.coupon_code %}
+  <div class="rc-row"><span>{{ _("Coupon") }}</span><span>{{ doc.coupon_code }}</span></div>
+  {%- endif %}
+  {%- for t in doc.taxes %}{% if t.tax_amount %}
+  <div class="rc-row"><span>{{ t.description }}{% if t.rate %} ({{ num(t.rate) }}%){% endif %}</span><span>{{ "-" if doc.is_return }}{{ amt(t.tax_amount) }}</span></div>
+  {%- endif %}{% endfor %}
+  {%- if doc.rounding_adjustment %}
+  <div class="rc-row rc-sm"><span>{{ _("Rounding") }}</span><span>{{ "-" if (doc.rounding_adjustment * sign) < 0 }}{{ amt(doc.rounding_adjustment) }}</span></div>
+  {%- endif %}
+  <div class="rc-row rc-grand" style="border-top:1px solid #000;margin-top:3px"><span>{{ _("REFUND") if doc.is_return else _("TOTAL") }}</span><span>{{ cur }} {{ amt(doc.rounded_total or doc.grand_total) }}</span></div>
+
+  {# ---------- payment ---------- #}
+  <div class="rc-dash"></div>
+  {%- for p in doc.payments %}{% if p.amount %}
+  <div class="rc-row"><span>{{ p.mode_of_payment }}</span><span>{{ amt(p.amount) }}</span></div>
+  {%- endif %}{% endfor %}
+  {%- if doc.change_amount %}<div class="rc-row rc-b"><span>{{ _("Change") }}</span><span>{{ amt(doc.change_amount) }}</span></div>{% endif %}
+  {%- if not doc.is_return and doc.outstanding_amount > 0 %}
+  <div class="rc-box rc-row rc-b"><span>{{ _("Balance due") }}</span><span>{{ amt(doc.outstanding_amount) }}</span></div>
+  {%- endif %}
+
+  {# ---------- footer ---------- #}
+  <div class="rc-foot">{{ op.receipt_footer or _("Thank you for shopping with us!") }}</div>
+  <div class="rc-c rc-sm" style="margin-top:4px">{{ doc.name }}</div>
+</div>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="theme-color" content="#08141a" />
+    <link rel="icon" type="image/png" href="/assets/one_pos/brand/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/one_pos/brand/apple-touch-icon.png" />
+    <title>One POS</title>
+    <script>
+      // apply the saved theme before the app renders (no white flash)
+      try {
+        var t = localStorage.getItem('one_pos_theme') || 'light'
+        if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/assets/one_pos/frontend/assets/index-Paj8O2EY.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/one_pos/frontend/assets/index-COSMSaY9.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>window.csrf_token = '{{ csrf_token }}'</script>
+  </body>
+</html>

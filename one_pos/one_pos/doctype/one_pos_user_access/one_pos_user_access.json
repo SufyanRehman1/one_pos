@@ -1,0 +1,139 @@
+{
+ "actions": [],
+ "autoname": "field:user",
+ "creation": "2026-12-29 17:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "One POS",
+ "name": "One POS User Access",
+ "naming_rule": "By fieldname",
+ "description": "Per-user access for One POS cashiers. Managed from One POS \u2192 Settings \u2192 Users.",
+ "field_order": [
+  "user",
+  "screens_section",
+  "can_items",
+  "can_stock",
+  "can_purchase",
+  "column_break_scr",
+  "can_pricing",
+  "can_labels",
+  "billing_section",
+  "can_return",
+  "can_expense",
+  "column_break_bill",
+  "can_discount",
+  "max_discount"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "screens_section",
+   "fieldtype": "Section Break",
+   "label": "Screens"
+  },
+  {
+   "fieldname": "can_items",
+   "fieldtype": "Check",
+   "label": "Items",
+   "default": "1"
+  },
+  {
+   "fieldname": "can_stock",
+   "fieldtype": "Check",
+   "label": "Stock",
+   "default": "1"
+  },
+  {
+   "fieldname": "can_purchase",
+   "fieldtype": "Check",
+   "label": "Purchase",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_scr",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "can_pricing",
+   "fieldtype": "Check",
+   "label": "Pricing",
+   "default": "1"
+  },
+  {
+   "fieldname": "can_labels",
+   "fieldtype": "Check",
+   "label": "Barcode labels",
+   "default": "1"
+  },
+  {
+   "fieldname": "billing_section",
+   "fieldtype": "Section Break",
+   "label": "Billing"
+  },
+  {
+   "fieldname": "can_return",
+   "fieldtype": "Check",
+   "label": "Returns and exchanges",
+   "default": "1"
+  },
+  {
+   "fieldname": "can_expense",
+   "fieldtype": "Check",
+   "label": "Shop expenses",
+   "default": "1"
+  },
+  {
+   "fieldname": "column_break_bill",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "can_discount",
+   "fieldtype": "Check",
+   "label": "Discounts",
+   "default": "1"
+  },
+  {
+   "fieldname": "max_discount",
+   "fieldtype": "Percent",
+   "label": "Highest discount %",
+   "default": "0",
+   "description": "0 = the shop limit from Settings"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-29 17:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "One POS Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

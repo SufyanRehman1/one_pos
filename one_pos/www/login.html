@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="{{ lang or 'en' }}">
+<head>
+{% include "one_pos/templates/auth_head.html" %}
+<title>{{ _("Sign in") }} · {{ brand.name | e }}</title>
+</head>
+<body>
+{%- set I_USER = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>' -%}
+{%- set I_MAIL = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 7 9 6 9-6"/></svg>' -%}
+{%- set I_LOCK = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' -%}
+{%- set I_ARROW = '<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' -%}
+{%- set I_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>' -%}
+<div class="auth">
+  <aside class="hero">
+    <img class="hero-logo" src="{{ brand.logo_dark | e }}" alt="{{ brand.name | e }}">
+    <h2>{{ _("Welcome to {0}").format(brand.name | e) }}<br>{{ _("Simplify your sales & billing") }}</h2>
+    <p>{{ _("Log in to open your counter, sales and stock") }}</p>
+    {% include "one_pos/templates/auth_illustration.html" %}
+  </aside>
+  <main class="side">
+
+      <div class="card">
+
+      <!-- sign in -->
+      <section class="view" data-view="login" aria-labelledby="t-login">
+        <h1 id="t-login" class="sr-only">{{ _("Sign in") }}</h1>
+        <div class="alert" role="alert" aria-live="assertive"></div>
+        <form novalidate autocomplete="on">
+          <div class="field">
+            <label for="usr">{{ _("Email or username") }}</label>
+            <div class="input-wrap">{{ I_USER | safe }}
+              <input id="usr" name="usr" class="input" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="{{ _("Enter your email or username") }}" required autofocus>
+            </div>
+          </div>
+          <div class="field">
+            <label for="pwd">{{ _("Password") }}</label>
+            <div class="input-wrap">{{ I_LOCK | safe }}
+              <input id="pwd" name="pwd" class="input pw" type="password" autocomplete="current-password" placeholder="••••••••" required>
+              <button type="button" class="eye" aria-label="Show password"></button>
+            </div>
+            <div class="hint warn caps" hidden>⇪ {{ _("Caps Lock is on") }}</div>
+          </div>
+          <button class="btn btn-login" type="submit"><span class="spin"></span><span>{{ _("Log in") }}</span></button>
+        </form>
+        <div class="links"><a href="#forgot" data-go="forgot">{{ _("Forgot password?") }}</a><span aria-hidden="true">•</span><a href="#clock" id="clock-link">{{ _("Clock in / Clock out") }}</a></div>
+        {%- if provider_logins %}
+        <div class="or">{{ _("or continue with") }}</div>
+        {%- for p in provider_logins %}
+        <a class="provider" href="{{ p.auth_url | e }}">{% if p.icon and p.icon.src %}<img src="{{ p.icon.src | e }}" alt="">{% endif %}{{ p.provider_name | e }}</a>
+        {%- endfor %}
+        {%- endif %}
+
+      </section>
+
+      <!-- two-step verification -->
+      <section class="view" data-view="otp" aria-labelledby="t-otp">
+        <button type="button" class="back" data-go="login">{{ I_BACK | safe }}{{ _("Back") }}</button>
+        <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div>
+        <h1 id="t-otp">{{ _("Verification code") }}</h1>
+        <p class="sub" id="otp-hint"></p>
+        <div class="alert" role="alert" aria-live="assertive"></div>
+        <form novalidate>
+          <div class="field">
+            <label for="otp">{{ _("Code") }}</label>
+            <input id="otp" class="input otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••">
+          </div>
+          <button class="btn" type="submit"><span class="spin"></span><span>{{ _("Verify and sign in") }}</span>{{ I_ARROW | safe }}</button>
+        </form>
+      </section>
+
+      <!-- forgot password -->
+      <section class="view" data-view="forgot" aria-labelledby="t-forgot">
+        <button type="button" class="back" data-go="login">{{ I_BACK | safe }}{{ _("Back to sign in") }}</button>
+        <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M17 6l2 2M15 8l2 2"/></svg></div>
+        <h1 id="t-forgot">{{ _("Reset your password") }}</h1>
+        {%- if email_ready %}
+        <p class="sub">{{ _("Enter the email of your account and we'll send you a link to set a new password.") }}</p>
+        <div class="alert" role="alert" aria-live="polite"></div>
+        <form novalidate>
+          <div class="field">
+            <label for="fp-email">{{ _("Email") }}</label>
+            <div class="input-wrap">{{ I_MAIL | safe }}
+              <input id="fp-email" class="input" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@shop.com">
+            </div>
+          </div>
+          <button class="btn" type="submit"><span class="spin"></span><span>{{ _("Send reset link") }}</span>{{ I_ARROW | safe }}</button>
+        </form>
+        <p class="foot">{{ _("No email? Your manager can set a new password for you in Settings → Users.") }}</p>
+        {%- else %}
+        <div class="alert show info" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <div><b>{{ _("Ask your manager.") }}</b> {{ _("Email is not set up for this shop, so reset links can't be sent. Your manager can set a new password for you in Settings → Users.") }}</div></div>
+        {%- endif %}
+      </section>
+      <div class="card-foot"><span>{{ _("Counter") }}: <b id="station">—</b></span><span aria-hidden="true">•</span><span>{{ _("Status") }}: <b id="net" class="net-on">{{ _("Online") }}</b></span></div>
+    </div>
+  </main>
+</div>
+<script>window.ONEPOS_AUTH = {{ {"redirectTo": redirect_to} | tojson }};</script>
+<script src="/assets/one_pos/auth/auth.js?v={{ app_version }}" defer></script>
+</body>
+</html>
